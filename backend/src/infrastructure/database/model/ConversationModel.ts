@@ -30,8 +30,6 @@ export const ConversationSchema = new mongoose.Schema(
     }
 );
 
-ConversationSchema.index({ participants: 1 });
-
 export type ConversationDoc = HydratedDocument<
     InferSchemaType<typeof ConversationSchema>
 >;
