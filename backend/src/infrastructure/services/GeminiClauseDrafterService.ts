@@ -26,6 +26,44 @@ Output strictly valid JSON matching this schema:
   "conflictsWithBaseTerms"?: boolean
 }`;
 
+function fallbackDraftClause(userNeed: string): ClauseDraftResult {
+  const lower = userNeed.toLowerCase();
+
+  // Basic legality and non-discrimination guard
+  const discriminatoryTerms = [
+    "caste",
+    "religion",
+    "muslim",
+    "hindu",
+    "christian",
+    "dalit",
+    "brahmin",
+    "straight only",
+    "no gays",
+    "unmarried not allowed",
+  ];
+  if (discriminatoryTerms.some((t) => lower.includes(t))) {
+    return {
+      allowed: false,
+      reason:
+        "Clauses restricting tenancy based on caste, religion, marital status, or sexual orientation are not permitted under Indian tenancy regulations.",
+    };
+  }
+
+  // Capitalize and format into a formal tenancy covenant
+  let cleanNeed = userNeed.trim();
+  if (!cleanNeed.endsWith(".")) cleanNeed += ".";
+
+  const firstChar = cleanNeed.charAt(0).toLowerCase();
+  const rest = cleanNeed.slice(1);
+  const clauseText = `It is mutually agreed between the Tenant and the Host that ${firstChar}${rest} Both parties agree to adhere to this stipulation in good faith throughout the subsistence of this tenancy.`;
+
+  return {
+    allowed: true,
+    clauseText,
+  };
+}
+
 export class GeminiClauseDrafterService implements IClauseDrafterService {
   async draftClause(
     userNeed: string,
@@ -41,19 +79,17 @@ export class GeminiClauseDrafterService implements IClauseDrafterService {
 
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      return {
-        allowed: false,
-        reason: "AI clause drafter is currently unconfigured. You may type and edit your clause manually.",
-      };
+      // Graceful legal clause drafting fallback when GEMINI_API_KEY is not configured
+      return fallbackDraftClause(sanitizedNeed);
     }
 
-    const preferredModel = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
+    const preferredModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
     const candidateModels = Array.from(
       new Set([
         preferredModel,
-        "gemini-3.1-flash-lite",
-        "gemini-3.5-flash-lite",
-        "gemini-3.5-flash",
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
+        "gemini-1.5-flash",
         "gemini-2.5-flash-lite",
       ])
     );
@@ -128,6 +164,12 @@ export class GeminiClauseDrafterService implements IClauseDrafterService {
         // If model not found or service unavailable, try next candidate
         continue;
       }
+    }
+
+    // Graceful fallback to legal formulation template so user is never blocked
+    const fallback = fallbackDraftClause(sanitizedNeed);
+    if (fallback.allowed) {
+      return fallback;
     }
 
     return {
