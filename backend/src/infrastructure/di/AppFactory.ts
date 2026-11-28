@@ -359,7 +359,9 @@ export function setupAppDependencies(app: Express): SocketGateway {
         agreementrepo,
         userrepo,
         roomrepo,
-        interestrepo
+        interestrepo,
+        seekerrepo,
+        socketGateway
     );
     const getAgreementUseCase = new GetAgreementUseCase(
         agreementrepo,

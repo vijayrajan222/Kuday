@@ -85,6 +85,7 @@ export interface AgreementEntity {
     startDate?: string | undefined;
     endDate?: string | undefined;
     activatedAt?: string | undefined;
+    slotReserved?: boolean | undefined;
     slotRestored?: boolean | undefined;
     terminatedAt?: string | undefined;
     version: number;

@@ -105,6 +105,7 @@ export class MongoAgreementRepository implements IAgreementRepository {
             startDate: doc.startDate || undefined,
             endDate: doc.endDate || undefined,
             activatedAt: doc.activatedAt || undefined,
+            slotReserved: doc.slotReserved || false,
             slotRestored: doc.slotRestored || false,
             terminatedAt: doc.terminatedAt || undefined,
             version: doc.version || 1,
@@ -132,6 +133,8 @@ export class MongoAgreementRepository implements IAgreementRepository {
             acceptedBy: data.acceptedBy || [],
             acceptanceTimestamps: data.acceptanceTimestamps || { host: null, seeker: null },
             payment: data.payment,
+            slotReserved: data.slotReserved || false,
+            slotRestored: data.slotRestored || false,
             version: data.version || 1,
         };
         if (data.pendingCommonTerms) {
@@ -236,7 +239,7 @@ export class MongoAgreementRepository implements IAgreementRepository {
         const doc = await AgreementModel.findOneAndUpdate(
             {
                 _id: id,
-                status: "completed",
+                status: { $nin: ["ended", "cancelled"] },
                 slotRestored: { $ne: true },
             },
             {

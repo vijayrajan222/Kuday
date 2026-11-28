@@ -106,12 +106,19 @@ export async function activateAgreement(
     return { agreement: current, alreadyActivated: true, slotReserved: true };
   }
 
-  // STEP 1: Reserve the slot FIRST (atomic decrement)
-  const updatedRoom = await roomRepository.decrementAvailableSlots(current.roomId);
-  if (!updatedRoom) {
-    // Slot decrement failed: room is full / no slots left.
-    // The agreement must NOT end up 'completed'.
-    return { agreement: current, alreadyActivated: false, slotReserved: false };
+  // STEP 1: Check or reserve the slot
+  let updatedRoom: RoomEntity | null = null;
+  if (current.slotReserved) {
+    // Slot was already reserved upon agreement creation; read fresh room state
+    updatedRoom = await roomRepository.findById(current.roomId);
+  } else {
+    // Legacy agreement: reserve slot now
+    updatedRoom = await roomRepository.decrementAvailableSlots(current.roomId);
+    if (!updatedRoom) {
+      // Slot decrement failed: room is full / no slots left.
+      // The agreement must NOT end up 'completed'.
+      return { agreement: current, alreadyActivated: false, slotReserved: false };
+    }
   }
 
   // STEP 2: Attempt atomic markCompletedAtomic
@@ -121,12 +128,15 @@ export async function activateAgreement(
     startDate: dates.startDate,
     endDate: dates.endDate,
     lockedAt: new Date().toISOString(),
+    slotReserved: true,
   });
 
   if (!updated) {
     // Another concurrent call (e.g. webhook vs verify on the same agreement) already completed it.
-    // Give the slot back (never above capacity):
-    await roomRepository.incrementAvailableSlots(current.roomId);
+    if (!current.slotReserved) {
+      // Give the slot back only if we decremented it in this call:
+      await roomRepository.incrementAvailableSlots(current.roomId);
+    }
     const existing = await agreementRepository.findById(agreementId);
     return { agreement: existing || current, alreadyActivated: true, slotReserved: true };
   }
@@ -142,14 +152,16 @@ export async function activateAgreement(
   // 2. Room vacancy and Host role management:
   // - If availableSlots reached 0: disable room listing (isActive: false) and set host's role to "none"
   // - If availableSlots > 0: keep room listing active (isActive: true) and ensure host keeps "host" role
-  if (updatedRoom.availableSlots <= 0) {
-    await roomRepository.update(updatedRoom.id, { isActive: false });
-    await userRepository.updateProfile(current.hostId, { role: "none" });
-  } else {
-    await roomRepository.update(updatedRoom.id, { isActive: true });
-    const hostUser = await userRepository.findById(current.hostId);
-    if (hostUser && hostUser.role !== "host") {
-      await userRepository.updateProfile(current.hostId, { role: "host" });
+  if (updatedRoom) {
+    if ((updatedRoom.availableSlots ?? 0) <= 0) {
+      await roomRepository.update(updatedRoom.id, { isActive: false });
+      await userRepository.updateProfile(current.hostId, { role: "none" });
+    } else {
+      await roomRepository.update(updatedRoom.id, { isActive: true });
+      const hostUser = await userRepository.findById(current.hostId);
+      if (hostUser && hostUser.role !== "host") {
+        await userRepository.updateProfile(current.hostId, { role: "host" });
+      }
     }
   }
 
@@ -158,17 +170,17 @@ export async function activateAgreement(
     await interestRepository.closeOtherSeekerInterests(current.seekerId, current.hostId);
 
     // 4. If room's availableSlots reached 0, mark remaining pending seekers' interests as "room filled"
-    if (updatedRoom.availableSlots <= 0) {
+    if (updatedRoom && (updatedRoom.availableSlots ?? 0) <= 0) {
       await interestRepository.markPendingRoomInterestsFilled(current.roomId);
     }
   }
 
   // 5. Notify host via socket
-  if (socketService && updatedRoom.hostId) {
+  if (socketService && updatedRoom && updatedRoom.hostId) {
     socketService.notifyUser(updatedRoom.hostId, "room_updated", {
       id: updatedRoom.id,
       availableSlots: updatedRoom.availableSlots,
-      isActive: updatedRoom.availableSlots > 0,
+      isActive: (updatedRoom.availableSlots ?? 0) > 0,
     });
   }
 

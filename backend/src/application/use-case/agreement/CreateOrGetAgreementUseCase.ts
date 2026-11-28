@@ -5,6 +5,8 @@ import type { IAgreementRepository } from "@application/interfaces/repository/IA
 import type { IUserRepository } from "@application/interfaces/repository/IUserRepository";
 import type { IRoomRepository } from "@application/interfaces/repository/IRoomRepository";
 import type { IInterestRepository } from "@application/interfaces/repository/IInterestRepository";
+import type { ISeekerPreferenceRepository } from "@application/interfaces/repository/ISeekerPreferenceRepository";
+import type { ISocketNotificationService } from "@application/interfaces/services/ISocketNotificationService";
 import type { AgreementEntity } from "@domain/entities/AgreementEntity";
 import { UnauthorizedError, ValidationError } from "@application/errors/AppError";
 
@@ -13,7 +15,9 @@ export class CreateOrGetAgreementUseCase implements ICreateOrGetAgreementUseCase
         private readonly agreementRepository: IAgreementRepository,
         private readonly userRepository: IUserRepository,
         private readonly roomRepository: IRoomRepository,
-        private readonly interestRepository: IInterestRepository
+        private readonly interestRepository: IInterestRepository,
+        private readonly seekerPreferenceRepository?: ISeekerPreferenceRepository,
+        private readonly socketService?: ISocketNotificationService
     ) {}
 
     private async enrich(agreement: AgreementEntity): Promise<AgreementResponseDto> {
@@ -104,13 +108,13 @@ export class CreateOrGetAgreementUseCase implements ICreateOrGetAgreementUseCase
             return this.enrich(existing);
         }
 
-        // 2b. Prevent creating agreement if seeker already has a completed active agreement
+        // 2b. Prevent creating agreement if seeker already has an active agreement in progress or completed
         const userAgreements = await this.agreementRepository.findByUser(seekerId);
-        const hasCompletedAgreement = userAgreements.some(
-            (a) => a.status === "completed" && a.seekerId === seekerId
+        const hasActiveAgreement = userAgreements.some(
+            (a) => a.seekerId === seekerId && a.status !== "cancelled" && a.status !== "ended"
         );
-        if (hasCompletedAgreement) {
-            throw new ValidationError("This seeker already has an active finalized rental agreement.");
+        if (hasActiveAgreement) {
+            throw new ValidationError("This seeker already has an active rental agreement in progress.");
         }
 
         // 3. Match Enforcement only (no visit completion required)
@@ -148,43 +152,72 @@ export class CreateOrGetAgreementUseCase implements ICreateOrGetAgreementUseCase
             "Provide the required written notice period prior to vacating, and return all keys and access devices in good order.",
         ];
 
-        // 6. Create shared agreement document
-        const created = await this.agreementRepository.create({
-            hostId,
-            seekerId,
-            roomId,
-            status: "draft",
-            commonTerms: {
-                rent: monthlyRent,
-                deposit,
-                moveInDate,
-                durationMonths: 11,
-                noticePeriodDays: 30,
-                paymentDueDay: 5,
-                utilities: "Electricity, water, and shared broadband bills split equally among occupants.",
-            },
-            hostObligations,
-            seekerObligations,
-            customClauses: [],
-            editLock: {
-                userId: null,
-                expiresAt: null,
-            },
-            revision: 1,
-            pendingWith: null,
-            lastSubmittedBy: null,
-            acceptedBy: [],
-            acceptanceTimestamps: {
-                host: null,
-                seeker: null,
-            },
-            payment: {
-                required: false,
-                amount: 0,
-                status: "pending",
-            },
-            version: 1,
-        });
+        // 5b. Decrement available room slot atomically
+        const updatedRoom = await this.roomRepository.decrementAvailableSlots(roomId);
+        if (!updatedRoom) {
+            throw new ValidationError("No available slots remaining for this room.");
+        }
+
+        // 6. Create shared agreement document with slot reserved
+        let created: AgreementEntity;
+        try {
+            created = await this.agreementRepository.create({
+                hostId,
+                seekerId,
+                roomId,
+                status: "draft",
+                commonTerms: {
+                    rent: monthlyRent,
+                    deposit,
+                    moveInDate,
+                    durationMonths: 11,
+                    noticePeriodDays: 30,
+                    paymentDueDay: 5,
+                    utilities: "Electricity, water, and shared broadband bills split equally among occupants.",
+                },
+                hostObligations,
+                seekerObligations,
+                customClauses: [],
+                editLock: {
+                    userId: null,
+                    expiresAt: null,
+                },
+                revision: 1,
+                pendingWith: null,
+                lastSubmittedBy: null,
+                acceptedBy: [],
+                acceptanceTimestamps: {
+                    host: null,
+                    seeker: null,
+                },
+                payment: {
+                    required: false,
+                    amount: 0,
+                    status: "pending",
+                },
+                slotReserved: true,
+                slotRestored: false,
+                version: 1,
+            });
+        } catch (err) {
+            // Rollback slot if agreement creation failed
+            await this.roomRepository.incrementAvailableSlots(roomId);
+            throw err;
+        }
+
+        // 7. Deactivate seeker preference so they stop appearing in matching feeds while agreement is active
+        if (this.seekerPreferenceRepository) {
+            await this.seekerPreferenceRepository.updateStatusByUserId(seekerId, false);
+        }
+
+        // 8. Notify host via socket if slot changed
+        if (this.socketService && updatedRoom.hostId) {
+            this.socketService.notifyUser(updatedRoom.hostId, "room_updated", {
+                id: updatedRoom.id,
+                availableSlots: updatedRoom.availableSlots,
+                isActive: updatedRoom.isActive,
+            });
+        }
 
         return this.enrich(created);
     }

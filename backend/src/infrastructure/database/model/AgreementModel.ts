@@ -103,6 +103,7 @@ export const AgreementSchema = new Schema(
         startDate: { type: String, default: null },
         endDate: { type: String, default: null },
         activatedAt: { type: String, default: null },
+        slotReserved: { type: Boolean, default: false },
         slotRestored: { type: Boolean, default: false },
         terminatedAt: { type: String, default: null },
         commonTerms: { type: CommonTermsSchema, required: true },
