@@ -54,7 +54,7 @@ export class CreateAgreementPaymentOrderUseCase implements ICreateAgreementPayme
     }
 
     const room = await this.roomRepository.findById(agreement.roomId);
-    if (!room || (room.availableSlots ?? 0) <= 0) {
+    if (!room || (!agreement.slotReserved && (room.availableSlots ?? 0) <= 0)) {
       throw new ValidationError("No available slots remaining for this room.");
     }
 

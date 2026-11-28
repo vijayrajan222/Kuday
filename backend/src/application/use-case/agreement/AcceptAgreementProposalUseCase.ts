@@ -128,6 +128,17 @@ export class AcceptAgreementProposalUseCase implements IAcceptAgreementProposalU
             }
             updated = activationResult.agreement;
         } else {
+            // Reserve slot atomically now that both parties accepted terms (Option B)
+            let updatedRoom = null;
+            if (!agreement.slotReserved) {
+                updatedRoom = await this.roomRepository.decrementAvailableSlots(agreement.roomId);
+                if (!updatedRoom) {
+                    throw new ValidationError("No available slots remaining for this room.");
+                }
+            } else {
+                updatedRoom = await this.roomRepository.findById(agreement.roomId);
+            }
+
             updated = await this.agreementRepository.update(agreementId, {
                 status: nextStatus,
                 acceptedBy,
@@ -136,6 +147,7 @@ export class AcceptAgreementProposalUseCase implements IAcceptAgreementProposalU
                     ...agreement.payment,
                     ...paymentData,
                 },
+                slotReserved: true,
                 lockedAt,
                 pendingWith: null,
                 editLock: {
@@ -143,6 +155,20 @@ export class AcceptAgreementProposalUseCase implements IAcceptAgreementProposalU
                     expiresAt: null,
                 },
             });
+
+            // Deactivate seeker preference so they do not show up in matching feeds while agreement is active
+            if (this.seekerPreferenceRepository) {
+                await this.seekerPreferenceRepository.updateStatusByUserId(agreement.seekerId, false);
+            }
+
+            // Sync updated room slot to host
+            if (this.socketService && updatedRoom && updatedRoom.hostId) {
+                this.socketService.notifyUser(updatedRoom.hostId, "room_updated", {
+                    id: updatedRoom.id,
+                    availableSlots: updatedRoom.availableSlots,
+                    isActive: updatedRoom.isActive,
+                });
+            }
         }
 
         if (!updated) {
