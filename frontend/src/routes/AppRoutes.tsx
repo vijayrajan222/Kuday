@@ -38,6 +38,7 @@ const AdminLoginPage = lazy(() => import('@/pages/admin/AdminLoginPage'));
 const AdminDashboardPage = lazy(() => import('@/pages/admin/AdminDashboardPage'));
 const AdminRevenuePage = lazy(() => import('@/pages/admin/AdminRevenuePage'));
 const AdminReportsPage = lazy(() => import('@/pages/admin/AdminReportsPage'));
+const AdminOffersPage = lazy(() => import('@/pages/admin/AdminOffersPage'));
 
 function RootRedirect() {
   const { isAuthenticated, user } = useAuth();
@@ -102,6 +103,7 @@ export function AppRoutes() {
             <Route path={ROUTES.ADMIN_DASHBOARD} element={<AdminDashboardPage />} />
             <Route path={ROUTES.ADMIN_REVENUE} element={<AdminRevenuePage />} />
             <Route path={ROUTES.ADMIN_REPORTS} element={<AdminReportsPage />} />
+            <Route path={ROUTES.ADMIN_OFFERS} element={<AdminOffersPage />} />
           </Route>
         </Route>
 

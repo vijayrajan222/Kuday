@@ -318,12 +318,44 @@ export default function MembershipPage() {
           </button>
         </div>
 
+        {/* Top Promotional Offer Banner if active */}
+        {(() => {
+          const promoOffer = plans.find((p) => p.offer)?.offer;
+          if (!promoOffer) return null;
+          return (
+            <div className="max-w-3xl mx-auto rounded-3xl bg-gradient-to-r from-amber-500 via-orange-500 to-amber-600 p-0.5 shadow-lg shadow-amber-500/10 mb-6">
+              <div className="rounded-[22px] bg-white px-5 py-3.5 flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5">
+                  <span className="h-10 w-10 rounded-2xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0 border border-amber-300">
+                    <Sparkles className="h-5 w-5 animate-pulse" />
+                  </span>
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs sm:text-sm font-black text-slate-900 tracking-tight">
+                        🎉 Special Promotion: {promoOffer.name}
+                      </p>
+                      <span className="rounded-full bg-amber-500/15 border border-amber-400 px-2 py-0.5 text-[10px] font-black text-amber-800">
+                        {promoOffer.discountPercentage}% OFF
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Promotional percentage discount applied automatically to all membership plans.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          );
+        })()}
+
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 max-w-3xl mx-auto gap-6 items-stretch">
           {plans.map((plan) => {
             const isCurrent = isSubscribed && activeSubData?.plan?.id === plan.id;
             const isYearly = plan.durationDays >= 365;
-            const priceRupees = plan.price / 100;
-            const monthlyEquivalent = Math.round(priceRupees / (plan.durationDays / 30));
+            const originalPriceRupees = plan.price / 100;
+            const effectivePricePaise = plan.offer ? plan.offer.discountedPrice : plan.price;
+            const effectivePriceRupees = effectivePricePaise / 100;
+            const monthlyEquivalent = Math.round(effectivePriceRupees / (plan.durationDays / 30));
 
             return (
               <div
@@ -342,16 +374,29 @@ export default function MembershipPage() {
 
                 <div className="space-y-4">
                   <div>
-                    <h3 className="text-base font-bold text-slate-900">{plan.name}</h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <h3 className="text-base font-bold text-slate-900">{plan.name}</h3>
+                      {plan.offer && (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-100 text-amber-900 border border-amber-300">
+                          <Sparkles className="h-3 w-3 text-amber-600" />
+                          <span>{plan.offer.discountPercentage}% OFF</span>
+                        </span>
+                      )}
+                    </div>
                     <p className="text-xs text-slate-500 mt-1 line-clamp-2">
                       {plan.description || `${plan.durationDays} days of verified host access.`}
                     </p>
                   </div>
 
                   <div className="pt-2">
-                    <div className="flex items-baseline gap-1">
+                    <div className="flex items-baseline gap-2">
+                      {plan.offer && (
+                        <span className="text-xl sm:text-2xl font-bold text-slate-400 line-through">
+                          ₹{originalPriceRupees}
+                        </span>
+                      )}
                       <span className="text-3xl sm:text-4xl font-extrabold text-slate-900">
-                        ₹{priceRupees}
+                        ₹{effectivePriceRupees}
                       </span>
                       <span className="text-xs text-slate-400 font-medium">
                         /{plan.durationDays} days
@@ -360,6 +405,11 @@ export default function MembershipPage() {
                     {plan.durationDays > 30 && (
                       <p className="text-[11px] text-emerald-600 font-semibold mt-0.5">
                         Approx ₹{monthlyEquivalent}/month
+                      </p>
+                    )}
+                    {plan.offer && (
+                      <p className="text-[10px] font-bold text-amber-700 mt-1">
+                        ✨ {plan.offer.name} applied
                       </p>
                     )}
                   </div>
@@ -400,7 +450,7 @@ export default function MembershipPage() {
                     >
                       Active Plan In Progress
                     </button>
-                  ) : walletBalance >= plan.price ? (
+                  ) : walletBalance >= effectivePricePaise ? (
                     <>
                       <button
                         type="button"
@@ -409,7 +459,7 @@ export default function MembershipPage() {
                         className="w-full py-3 px-4 rounded-2xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs flex items-center justify-center gap-2 cursor-pointer transition-all disabled:opacity-50"
                       >
                         <Wallet className="h-4 w-4" />
-                        <span>Pay with Wallet (₹{priceRupees})</span>
+                        <span>Pay with Wallet (₹{effectivePriceRupees})</span>
                       </button>
 
                       <button
@@ -450,7 +500,7 @@ export default function MembershipPage() {
                           </>
                         ) : (
                           <>
-                            <span>Get Started</span>
+                            <span>Subscribe via Razorpay (₹{effectivePriceRupees})</span>
                             <ArrowRight className="h-3.5 w-3.5" />
                           </>
                         )}
@@ -458,7 +508,7 @@ export default function MembershipPage() {
 
                       {walletBalance > 0 && (
                         <p className="text-[11px] text-center text-slate-400 font-medium">
-                          Wallet: ₹{(walletBalance / 100).toFixed(2)} (Need ₹{((plan.price - walletBalance) / 100).toFixed(2)} more)
+                          Wallet: ₹{(walletBalance / 100).toFixed(2)} (Need ₹{((effectivePricePaise - walletBalance) / 100).toFixed(2)} more)
                         </p>
                       )}
                     </>
@@ -619,15 +669,36 @@ export default function MembershipPage() {
                   <span className="text-slate-500">Current Wallet Balance:</span>
                   <span className="font-bold text-slate-800">₹{(walletBalance / 100).toFixed(2)}</span>
                 </div>
-                <div className="flex justify-between text-xs">
-                  <span className="text-slate-500">Plan Cost:</span>
-                  <span className="font-bold text-rose-600">-₹{(walletConfirmPlan.price / 100).toFixed(2)}</span>
-                </div>
+                {walletConfirmPlan.offer ? (
+                  <>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-slate-500">Original Plan Cost:</span>
+                      <span className="line-through text-slate-400">₹{(walletConfirmPlan.price / 100).toFixed(2)}</span>
+                    </div>
+                    <div className="flex justify-between text-xs text-amber-700 font-bold">
+                      <span>{walletConfirmPlan.offer.name} ({walletConfirmPlan.offer.discountPercentage}% OFF):</span>
+                      <span>
+                        -₹{(((walletConfirmPlan.price - walletConfirmPlan.offer.discountedPrice)) / 100).toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between text-xs">
+                      <span className="text-slate-700 font-semibold">Net Plan Cost:</span>
+                      <span className="font-bold text-rose-600">
+                        -₹{(walletConfirmPlan.offer.discountedPrice / 100).toFixed(2)}
+                      </span>
+                    </div>
+                  </>
+                ) : (
+                  <div className="flex justify-between text-xs">
+                    <span className="text-slate-500">Plan Cost:</span>
+                    <span className="font-bold text-rose-600">-₹{(walletConfirmPlan.price / 100).toFixed(2)}</span>
+                  </div>
+                )}
                 <hr className="border-slate-200" />
                 <div className="flex justify-between text-xs pt-0.5">
                   <span className="font-bold text-slate-700">Remaining Balance:</span>
                   <span className="font-black text-emerald-600">
-                    ₹{((walletBalance - walletConfirmPlan.price) / 100).toFixed(2)}
+                    ₹{((walletBalance - (walletConfirmPlan.offer ? walletConfirmPlan.offer.discountedPrice : walletConfirmPlan.price)) / 100).toFixed(2)}
                   </span>
                 </div>
               </div>

@@ -153,6 +153,14 @@ export interface AcceptProposalPayload {
   revision: number;
 }
 
+export interface AppliedAgreementOffer {
+  id?: string;
+  name: string;
+  discountPercentage: number;
+  originalAmount: number;
+  discountedAmount: number;
+}
+
 export interface AgreementPaymentOrderResponse {
   waived: boolean;
   waiverReason?: string;
@@ -162,6 +170,7 @@ export interface AgreementPaymentOrderResponse {
   provider?: 'razorpay' | 'mock';
   keyId?: string;
   agreement: Agreement;
+  appliedOffer?: AppliedAgreementOffer;
 }
 
 export interface VerifyAgreementPaymentPayload {

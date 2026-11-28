@@ -1,4 +1,5 @@
 import type { AgreementResponseDto } from "./AgreementResponseDto";
+import type { AppliedOfferInfo } from "@domain/services/agreementFeeCalculator";
 
 export interface AgreementPaymentOrderResponseDto {
   waived: boolean;
@@ -9,4 +10,5 @@ export interface AgreementPaymentOrderResponseDto {
   provider?: "razorpay" | "mock" | undefined;
   keyId?: string | undefined;
   agreement: AgreementResponseDto;
+  appliedOffer?: AppliedOfferInfo | undefined;
 }

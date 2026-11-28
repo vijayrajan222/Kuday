@@ -109,6 +109,7 @@ import { GetReportsUseCase } from "@application/use-case/report/GetReportsUseCas
 
 // Agreement Use Cases & Repository
 import { MongoAgreementRepository } from "@infrastructure/repository/MongoAgreementRepository";
+import { MongoOfferRepository } from "@infrastructure/repository/MongoOfferRepository";
 import { CreateOrGetAgreementUseCase } from "@application/use-case/agreement/CreateOrGetAgreementUseCase";
 import { GetAgreementUseCase } from "@application/use-case/agreement/GetAgreementUseCase";
 import { AcquireAgreementLockUseCase } from "@application/use-case/agreement/AcquireAgreementLockUseCase";
@@ -149,6 +150,7 @@ import { VisitController } from "@presentation/controller/VisitController";
 import { PaymentController } from "@presentation/controller/PaymentController";
 import { ReportController } from "@presentation/controller/ReportController";
 import { AgreementController } from "@presentation/controller/AgreementController";
+import { OfferController } from "@presentation/controller/OfferController";
 
 // Routers
 import { createAuthRouter } from "@presentation/router/AuthRouter";
@@ -164,6 +166,15 @@ import { createVisitRouter } from "@presentation/router/VisitRouter";
 import { createPaymentRouter } from "@presentation/router/PaymentRouter";
 import { createReportRouter } from "@presentation/router/ReportRouter";
 import { createAgreementRouter } from "@presentation/router/AgreementRouter";
+import { createOfferRouter } from "@presentation/router/OfferRouter";
+
+// Offer Use Cases
+import { CreateOfferUseCase } from "@application/use-case/offer/CreateOfferUseCase";
+import { GetOffersUseCase } from "@application/use-case/offer/GetOffersUseCase";
+import { GetActiveOffersUseCase } from "@application/use-case/offer/GetActiveOffersUseCase";
+import { UpdateOfferUseCase } from "@application/use-case/offer/UpdateOfferUseCase";
+import { ToggleOfferStatusUseCase } from "@application/use-case/offer/ToggleOfferStatusUseCase";
+import { DeleteOfferUseCase } from "@application/use-case/offer/DeleteOfferUseCase";
 import { createAuthMiddleware } from "@presentation/middleware/AuthMiddleware";
 
 export function setupAppDependencies(app: Express): SocketGateway {
@@ -185,6 +196,7 @@ export function setupAppDependencies(app: Express): SocketGateway {
     const paymentrepo = new MongoPaymentRepository();
     const reportrepo = new MongoReportRepository();
     const agreementrepo = new MongoAgreementRepository();
+    const offerrepo = new MongoOfferRepository();
 
     // 2. Infrastructure Services
     const hasher = new HashService();
@@ -417,7 +429,8 @@ export function setupAppDependencies(app: Express): SocketGateway {
         agreementPaymentService,
         socketGateway,
         interestrepo,
-        seekerrepo
+        seekerrepo,
+        offerrepo
     );
     const verifyAgreementPaymentUseCase = new VerifyAgreementPaymentUseCase(
         agreementrepo,
@@ -518,7 +531,8 @@ export function setupAppDependencies(app: Express): SocketGateway {
         planrepo,
         subscriptionrepo,
         userrepo,
-        walletService
+        walletService,
+        offerrepo
     );
 
     const createOrderUseCase = new CreateOrderUseCase(
@@ -526,7 +540,8 @@ export function setupAppDependencies(app: Express): SocketGateway {
         planrepo,
         subscriptionrepo,
         userrepo,
-        razorpayService
+        razorpayService,
+        offerrepo
     );
     const createTopUpOrderUseCase = new CreateTopUpOrderUseCase(
         paymentrepo,
@@ -539,7 +554,7 @@ export function setupAppDependencies(app: Express): SocketGateway {
         activateSubscriptionUseCase,
         walletService
     );
-    const getPlansUseCase = new GetPlansUseCase(planrepo);
+    const getPlansUseCase = new GetPlansUseCase(planrepo, offerrepo);
     const handleWebhookUseCase = new HandleWebhookUseCase(
         paymentrepo,
         subscriptionrepo,
@@ -580,6 +595,22 @@ export function setupAppDependencies(app: Express): SocketGateway {
         createTopUpOrderUseCase
     );
 
+    // Offer Use Cases & Controller
+    const createOfferUseCase = new CreateOfferUseCase(offerrepo);
+    const getOffersUseCase = new GetOffersUseCase(offerrepo);
+    const getActiveOffersUseCase = new GetActiveOffersUseCase(offerrepo);
+    const updateOfferUseCase = new UpdateOfferUseCase(offerrepo);
+    const toggleOfferStatusUseCase = new ToggleOfferStatusUseCase(offerrepo);
+    const deleteOfferUseCase = new DeleteOfferUseCase(offerrepo);
+    const offerController = new OfferController(
+        createOfferUseCase,
+        getOffersUseCase,
+        getActiveOffersUseCase,
+        updateOfferUseCase,
+        toggleOfferStatusUseCase,
+        deleteOfferUseCase
+    );
+
     const authMiddleware = createAuthMiddleware(jwtService, userrepo);
 
     // 5. Routers & Route Mounting
@@ -589,7 +620,8 @@ export function setupAppDependencies(app: Express): SocketGateway {
     app.use("/rooms", createRoomRouter(roomController));
     app.use("/seeker-preferences", createSeekerPreferenceRouter(seekerController));
     app.use("/notifications", createNotificationRouter(notificationController));
-    app.use("/admin", createAdminRouter(adminController));
+    app.use("/admin", createAdminRouter(adminController, offerController));
+    app.use("/offers", createOfferRouter(offerController));
     app.use("/interests", createInterestRouter(interestController));
     app.use("/chat", createChatRouter(chatController, authMiddleware));
     app.use("/api/chat", createChatRouter(chatController, authMiddleware));

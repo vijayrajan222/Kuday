@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import {
   CreditCard,
   CheckCircle2,
@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   Loader2,
   FileCheck,
+  Tag,
 } from "lucide-react";
 import type { Agreement } from "@/types/agreement.types";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import { toast } from "@/hooks/useToast";
 import { getErrorMessage } from "@/utils/errorHandler";
 import { agreementService } from "@/services/agreementService";
 import { loadRazorpayScript } from "@/services/paymentService";
+import { offerService } from "@/services/offerService";
 
 interface AgreementPaymentSectionProps {
   agreement: Agreement;
@@ -32,6 +34,24 @@ export function AgreementPaymentSection({
   onProceedToCompleted,
 }: AgreementPaymentSectionProps) {
   const [processing, setProcessing] = useState(false);
+  const [activeOffer, setActiveOffer] = useState<{
+    name: string;
+    discountPercentage: number;
+  } | null>(null);
+
+  useEffect(() => {
+    offerService
+      .getActiveOffers()
+      .then((res) => {
+        if (res.agreementOffer) {
+          setActiveOffer({
+            name: res.agreementOffer.name,
+            discountPercentage: res.agreementOffer.discountPercentage,
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const seeker = agreement.seeker;
   const isSeekerPremium = Boolean(seeker?.isPremium);
@@ -41,6 +61,12 @@ export function AgreementPaymentSection({
     agreement.status === "completed";
 
   const hasBlockers = agreement.status === "draft" || agreement.status === "negotiating";
+
+  const baseFee = 250;
+  const discountAmount = activeOffer ? Math.round(baseFee * (activeOffer.discountPercentage / 100)) : 0;
+  const payableFee = activeOffer
+    ? Math.max(0, baseFee - discountAmount)
+    : agreement.payment?.amount || baseFee;
 
   const handleStartPayment = async () => {
     if (hasBlockers) {
@@ -286,7 +312,7 @@ export function AgreementPaymentSection({
                 <div className="rounded-xl border border-sky-200 bg-sky-50 p-3.5 text-sky-950 space-y-1">
                   <span className="font-bold">Host Exemption</span>
                   <p className="text-[11px] text-sky-800">
-                    Host accounts are exempt from the agreement preparation fee. The fee of ₹{agreement.payment?.amount || 250} is covered by the tenant prior to downloading the PDF.
+                    Host accounts are exempt from the agreement preparation fee. The fee of ₹{payableFee} {activeOffer ? `(reduced from ₹${baseFee} with ${activeOffer.name})` : ''} is covered by the tenant prior to downloading the PDF.
                   </p>
                 </div>
 
@@ -302,11 +328,43 @@ export function AgreementPaymentSection({
             ) : (
               /* Case D: Seeker Viewing (Must pay) */
               <div className="space-y-3 text-xs">
+                {activeOffer && (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Sparkles className="h-4 w-4 text-amber-600 shrink-0" />
+                      <div>
+                        <p className="text-xs font-black text-amber-950">
+                          {activeOffer.name}
+                        </p>
+                        <p className="text-[10px] text-amber-800">
+                          Special promotion applied automatically
+                        </p>
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-amber-500 text-white text-[10px] font-black px-2.5 py-0.5 shadow-xs whitespace-nowrap">
+                      {activeOffer.discountPercentage}% OFF
+                    </span>
+                  </div>
+                )}
+
                 <div className="space-y-2 border-b border-slate-200 pb-3">
                   <div className="flex items-center justify-between text-slate-600">
-                    <span>Agreement Preparation Fee</span>
-                    <span>₹{(agreement.payment?.amount || 250).toFixed(2)}</span>
+                    <span>Standard Agreement Fee</span>
+                    <span className={activeOffer ? "line-through text-slate-400 font-medium" : ""}>
+                      ₹{baseFee.toFixed(2)}
+                    </span>
                   </div>
+
+                  {activeOffer && (
+                    <div className="flex items-center justify-between text-amber-700 font-bold">
+                      <span className="flex items-center gap-1">
+                        <Tag className="h-3 w-3" />
+                        <span>{activeOffer.name} ({activeOffer.discountPercentage}% OFF)</span>
+                      </span>
+                      <span>-₹{discountAmount.toFixed(2)}</span>
+                    </div>
+                  )}
+
                   <div className="flex items-center justify-between text-slate-600">
                     <span>Digital Archival &amp; PDF</span>
                     <span className="text-emerald-700 font-semibold">Included</span>
@@ -314,8 +372,15 @@ export function AgreementPaymentSection({
                 </div>
 
                 <div className="flex items-center justify-between font-black text-sm text-slate-900 pb-1">
-                  <span>Total Amount</span>
-                  <span>₹{(agreement.payment?.amount || 250).toFixed(2)}</span>
+                  <span>Total Amount Due</span>
+                  <span className="text-emerald-700 font-black">
+                    {activeOffer && (
+                      <span className="text-xs text-slate-400 line-through mr-1.5 font-normal">
+                        ₹{baseFee}
+                      </span>
+                    )}
+                    ₹{payableFee.toFixed(2)}
+                  </span>
                 </div>
 
                 <Button
@@ -332,7 +397,7 @@ export function AgreementPaymentSection({
                   ) : (
                     <>
                       <CreditCard className="h-3.5 w-3.5" />
-                      <span>Pay ₹{agreement.payment?.amount || 250} &amp; Unlock PDF</span>
+                      <span>Pay ₹{payableFee} &amp; Unlock PDF</span>
                     </>
                   )}
                 </Button>

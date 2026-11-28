@@ -1,3 +1,11 @@
+export interface PlanOffer {
+  id: string;
+  name: string;
+  discountPercentage: number;
+  originalPrice: number; // in paise
+  discountedPrice: number; // in paise
+}
+
 export interface Plan {
   id: string;
   name: string;
@@ -6,6 +14,7 @@ export interface Plan {
   audience?: 'host' | string;
   description?: string;
   features?: string[];
+  offer?: PlanOffer;
   isActive?: boolean;
 }
 

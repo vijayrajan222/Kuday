@@ -2,6 +2,7 @@ import type { IPaymentRepository } from "@application/interfaces/repository/IPay
 import type { IPlanRepository } from "@application/interfaces/repository/IPlanRepository";
 import type { ISubscriptionRepository } from "@application/interfaces/repository/ISubscriptionRepository";
 import type { IUserRepository } from "@application/interfaces/repository/IUserRepository";
+import type { IOfferRepository } from "@application/interfaces/repository/IOfferRepository";
 import type { IRazorpayService } from "@application/interfaces/services/IRazorpayService";
 import type {
     ICreateOrderUseCase,
@@ -22,7 +23,8 @@ export class CreateOrderUseCase implements ICreateOrderUseCase {
         private readonly planRepo: IPlanRepository,
         private readonly subRepo: ISubscriptionRepository,
         private readonly userRepo: IUserRepository,
-        private readonly razorpayService: IRazorpayService
+        private readonly razorpayService: IRazorpayService,
+        private readonly offerRepo?: IOfferRepository
     ) {}
 
     async execute(input: CreateOrderInput): Promise<CreateOrderOutput> {
@@ -77,10 +79,22 @@ export class CreateOrderUseCase implements ICreateOrderUseCase {
             }
         }
 
-        // 5. Create Razorpay Order
+        // 5. Calculate final price considering active offers
+        let finalPrice = plan.price;
+        if (this.offerRepo) {
+            const activeOffer = await this.offerRepo.findActiveOfferFor("premium");
+            if (activeOffer) {
+                finalPrice = Math.round(plan.price * (1 - activeOffer.discountPercentage / 100));
+                console.log(
+                    `[Payment] Applied offer "${activeOffer.name}" (${activeOffer.discountPercentage}% off). Original: ${plan.price}, Final: ${finalPrice} paise`
+                );
+            }
+        }
+
+        // 6. Create Razorpay Order
         const receipt = `rcpt_${input.userId.slice(-6)}_${Date.now()}`;
         const razorpayOrder = await this.razorpayService.createOrder({
-            amount: plan.price, // strictly server-side integer paise
+            amount: finalPrice, // server-side integer paise with any offer discount applied
             currency: "INR",
             receipt,
             notes: {
@@ -90,10 +104,10 @@ export class CreateOrderUseCase implements ICreateOrderUseCase {
             },
         });
 
-        // 6. Record Payment in DB with 'created' status
+        // 7. Record Payment in DB with 'created' status
         await this.paymentRepo.create({
             razorpayOrderId: razorpayOrder.id,
-            amount: plan.price,
+            amount: finalPrice,
             status: "created",
             purpose: "premium",
             userId: input.userId,
@@ -102,17 +116,17 @@ export class CreateOrderUseCase implements ICreateOrderUseCase {
             currency: "INR",
         });
 
-        console.log(`[Payment] Order ${razorpayOrder.id} created for user ${input.userId}, amount: ${plan.price} paise`);
+        console.log(`[Payment] Order ${razorpayOrder.id} created for user ${input.userId}, amount: ${finalPrice} paise`);
 
         return {
             orderId: razorpayOrder.id,
-            amount: plan.price,
+            amount: finalPrice,
             currency: "INR",
             keyId: this.razorpayService.getKeyId(),
             plan: {
                 id: plan.id,
                 name: plan.name,
-                price: plan.price,
+                price: finalPrice,
                 durationDays: plan.durationDays,
             },
         };

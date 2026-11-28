@@ -7,6 +7,7 @@ import type { IInterestRepository } from "@application/interfaces/repository/IIn
 import type { ISeekerPreferenceRepository } from "@application/interfaces/repository/ISeekerPreferenceRepository";
 import type { IAgreementPaymentService } from "@application/interfaces/services/IAgreementPaymentService";
 import type { ISocketNotificationService } from "@application/interfaces/services/ISocketNotificationService";
+import type { IOfferRepository } from "@application/interfaces/repository/IOfferRepository";
 import { getAgreementFee } from "@domain/services/agreementFeeCalculator";
 import { NotFoundError, UnauthorizedError, ValidationError } from "@application/errors/AppError";
 import { enrichAgreement } from "./helpers/enrichAgreement";
@@ -20,7 +21,8 @@ export class CreateAgreementPaymentOrderUseCase implements ICreateAgreementPayme
     private readonly paymentService: IAgreementPaymentService,
     private readonly socketService?: ISocketNotificationService,
     private readonly interestRepository?: IInterestRepository,
-    private readonly seekerPreferenceRepository?: ISeekerPreferenceRepository
+    private readonly seekerPreferenceRepository?: ISeekerPreferenceRepository,
+    private readonly offerRepository?: IOfferRepository
   ) {}
 
   async execute(userId: string, agreementId: string): Promise<AgreementPaymentOrderResponseDto> {
@@ -56,8 +58,13 @@ export class CreateAgreementPaymentOrderUseCase implements ICreateAgreementPayme
       throw new ValidationError("No available slots remaining for this room.");
     }
 
-    // Calculate agreement fee
-    const fee = getAgreementFee(host, seeker);
+    // Fetch active agreement offer if any
+    const activeOffer = this.offerRepository
+      ? await this.offerRepository.findActiveOfferFor("agreement")
+      : null;
+
+    // Calculate agreement fee (applying any active promotional offer)
+    const fee = getAgreementFee(host, seeker, activeOffer);
 
     // If fee is waived (e.g. seeker has active subscription)
     if (fee.isWaived || !fee.required) {
@@ -168,6 +175,7 @@ export class CreateAgreementPaymentOrderUseCase implements ICreateAgreementPayme
       provider: providerName,
       keyId,
       agreement: enriched,
+      appliedOffer: fee.appliedOffer,
     };
   }
 }

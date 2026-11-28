@@ -1,8 +1,12 @@
 import { Router } from "express";
 import type { Request, Response } from "express";
 import type { IAdminController } from "@presentation/interface/IAdminController";
+import type { OfferController } from "@presentation/controller/OfferController";
 
-export function createAdminRouter(adminController: IAdminController): Router {
+export function createAdminRouter(
+    adminController: IAdminController,
+    offerController?: OfferController
+): Router {
     const router = Router();
 
     router.post("/login", async (req: Request, res: Response) => {
@@ -40,6 +44,28 @@ export function createAdminRouter(adminController: IAdminController): Router {
     router.post("/reports/:reportId/warn", async (req: Request, res: Response) => {
         return await adminController.warnReportedUser(req, res);
     });
+
+    if (offerController) {
+        router.get("/offers", async (req: Request, res: Response) => {
+            return await offerController.getOffers(req, res);
+        });
+
+        router.post("/offers", async (req: Request, res: Response) => {
+            return await offerController.createOffer(req, res);
+        });
+
+        router.patch("/offers/:offerId", async (req: Request, res: Response) => {
+            return await offerController.updateOffer(req, res);
+        });
+
+        router.patch("/offers/:offerId/toggle-status", async (req: Request, res: Response) => {
+            return await offerController.toggleOfferStatus(req, res);
+        });
+
+        router.delete("/offers/:offerId", async (req: Request, res: Response) => {
+            return await offerController.deleteOffer(req, res);
+        });
+    }
 
     return router;
 }

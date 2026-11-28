@@ -4,6 +4,7 @@ import type { IPlanRepository } from "@application/interfaces/repository/IPlanRe
 import type { ISubscriptionRepository } from "@application/interfaces/repository/ISubscriptionRepository";
 import type { IUserRepository } from "@application/interfaces/repository/IUserRepository";
 import type { IWalletService } from "@application/interfaces/services/IWalletService";
+import type { IOfferRepository } from "@application/interfaces/repository/IOfferRepository";
 import type { SubscriptionEntity } from "@domain/entities/SubscriptionEntity";
 import type { IActivateSubscriptionUseCase } from "@application/interfaces/use-case/subscription/IActivateSubscriptionUseCase";
 import type {
@@ -22,7 +23,8 @@ export class ActivateSubscriptionUseCase implements IActivateSubscriptionUseCase
         private readonly planRepo: IPlanRepository,
         private readonly subRepo: ISubscriptionRepository,
         private readonly userRepo: IUserRepository,
-        private readonly walletService: IWalletService
+        private readonly walletService: IWalletService,
+        private readonly offerRepo?: IOfferRepository
     ) {}
 
     /**
@@ -225,6 +227,16 @@ export class ActivateSubscriptionUseCase implements IActivateSubscriptionUseCase
             throw new ValidationError("Selected plan is not available for hosts");
         }
 
+        let finalPrice = plan.price;
+        let offerDescription = `Premium membership purchased from wallet: ${plan.name}`;
+        if (this.offerRepo) {
+            const activeOffer = await this.offerRepo.findActiveOfferFor("premium");
+            if (activeOffer) {
+                finalPrice = Math.round(plan.price * (1 - activeOffer.discountPercentage / 100));
+                offerDescription = `Premium membership purchased from wallet: ${plan.name} (${activeOffer.name} - ${activeOffer.discountPercentage}% OFF)`;
+            }
+        }
+
         const session: ClientSession = await mongoose.startSession();
         let activatedSub!: SubscriptionEntity;
 
@@ -253,10 +265,10 @@ export class ActivateSubscriptionUseCase implements IActivateSubscriptionUseCase
                 await this.walletService.debit(
                     {
                         userId,
-                        amount: plan.price,
+                        amount: finalPrice,
                         reason: "premium_purchase",
                         referenceId: activatedSub.id,
-                        description: `Premium membership purchased from wallet: ${plan.name}`,
+                        description: offerDescription,
                     },
                     session
                 );
@@ -293,10 +305,10 @@ export class ActivateSubscriptionUseCase implements IActivateSubscriptionUseCase
 
                 await this.walletService.debit({
                     userId,
-                    amount: plan.price,
+                    amount: finalPrice,
                     reason: "premium_purchase",
                     referenceId: activatedSub.id,
-                    description: `Premium membership purchased from wallet: ${plan.name}`,
+                    description: offerDescription,
                 });
 
                 await this.userRepo.updateUser(userId, {

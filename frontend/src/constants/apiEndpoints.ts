@@ -56,6 +56,12 @@ export const API_ENDPOINTS = {
     REPORTS: '/admin/reports',
     UPDATE_REPORT_STATUS: (reportId: string) => `/admin/reports/${reportId}/status`,
     WARN_REPORTED_USER: (reportId: string) => `/admin/reports/${reportId}/warn`,
+    OFFERS: '/admin/offers',
+    OFFER_BY_ID: (offerId: string) => `/admin/offers/${offerId}`,
+    TOGGLE_OFFER_STATUS: (offerId: string) => `/admin/offers/${offerId}/toggle-status`,
+  },
+  OFFERS: {
+    ACTIVE: '/offers/active',
   },
   CHAT: {
     CONVERSATIONS: (userId: string) => `/chat/conversations?userId=${userId}`,

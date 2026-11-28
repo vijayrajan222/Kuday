@@ -9,6 +9,7 @@ import {
   TrendingUp,
   LayoutDashboard,
   ShieldAlert,
+  Tag,
 } from 'lucide-react';
 import { useAdminAuth } from '@/context/AdminAuthContext';
 import { ROUTES } from '@/constants/routes';
@@ -129,6 +130,21 @@ export function AdminLayout() {
               >
                 <ShieldAlert className="h-4 w-4 text-rose-400" />
                 <span>Safety & Reports</span>
+              </NavLink>
+
+              <NavLink
+                to={ROUTES.ADMIN_OFFERS}
+                onClick={() => setMobileMenuOpen(false)}
+                className={({ isActive }) =>
+                  `flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-xs font-semibold transition-all ${
+                    isActive
+                      ? 'bg-amber-500/20 text-amber-300 border border-amber-500/30 shadow-sm'
+                      : 'text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 border border-transparent'
+                  }`
+                }
+              >
+                <Tag className="h-4 w-4 text-amber-400" />
+                <span>Offers & Discounts</span>
               </NavLink>
             </nav>
 
