@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { onboardingService } from '@/services/onboardingService';
@@ -31,8 +31,17 @@ import {
   Lock,
   Crown,
   Check,
+  LayoutDashboard,
+  Heart,
+  MessageSquare,
 } from 'lucide-react';
 import type { RoomEntity, SeekerPreferenceEntity } from '@/types/onboarding.types';
+import type { ActiveRoommateResponse } from '@/types/agreement.types';
+import { MetricCard } from '@/components/dashboard/MetricCard';
+import { ActiveListingCard } from '@/components/dashboard/ActiveListingCard';
+import { YourRoommateSection } from '@/components/agreement/YourRoommateSection';
+import { useInterest } from '@/hooks/useInterest';
+import { agreementService } from '@/services/agreementService';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { PasswordStrength } from '@/components/common/PasswordStrength';
 import { MAX_DOB, MIN_DOB, validateDob } from '../onboarding/OnboardingProfilePage';
@@ -92,12 +101,9 @@ function compressImage(file: File, maxWidth = 1200, maxHeight = 1200, quality = 
 
 export default function ProfilePage() {
   const navigate = useNavigate();
+  const location = useLocation();
   const { user, updateUser } = useAuth();
   const [refreshKey, setRefreshKey] = useState(0);
-
-  const fetchProfileData = useCallback(() => {
-    setRefreshKey((prev) => prev + 1);
-  }, []);
 
   const [loading, setLoading] = useState(true);
   const [userProfile, setUserProfile] = useState({
@@ -113,6 +119,80 @@ export default function ProfilePage() {
     selfieUrl: user?.selfieUrl || '',
     idCardUrl: user?.idCardUrl || '',
   });
+
+  const [activeTab, setActiveTab] = useState<'overview' | 'profile' | 'security'>(() => {
+    const st = (location.state as { tab?: 'overview' | 'profile' | 'security'; openAddListing?: boolean; openEditSeeker?: boolean } | null);
+    if (st?.tab) return st.tab;
+    if (st?.openAddListing || st?.openEditSeeker) return 'profile';
+    return 'overview';
+  });
+
+  // Overview states: Roommate & Interests
+  const [activeRoommate, setActiveRoommate] = useState<ActiveRoommateResponse | ActiveRoommateResponse[] | null>(null);
+  const [showAllInterestsModal, setShowAllInterestsModal] = useState(false);
+  const [verifiedCount, setVerifiedCount] = useState<number>(0);
+
+  const {
+    sentInterests,
+    receivedInterests,
+    acceptInterest,
+    declineInterest,
+    processingId,
+  } = useInterest(user?.id);
+
+  const pendingReceivedCount = useMemo(
+    () => receivedInterests.filter((i) => i.status === 'pending').length,
+    [receivedInterests]
+  );
+
+  const connectedCount = useMemo(() => {
+    const s = new Set<string>();
+    sentInterests.forEach((i) => {
+      if (i.status === 'accepted') s.add(i.receiverId);
+    });
+    receivedInterests.forEach((i) => {
+      if (i.status === 'accepted') s.add(i.senderId);
+    });
+    return s.size;
+  }, [sentInterests, receivedInterests]);
+
+  const loadActiveRoommate = useCallback(() => {
+    agreementService
+      .getActiveRoommate()
+      .then((data) => setActiveRoommate(data))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    loadActiveRoommate();
+  }, [loadActiveRoommate]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    if (userProfile.role === 'host') {
+      onboardingService
+        .getSeekerPreferences(user.id)
+        .then((data) => {
+          const list = data || [];
+          const count = list.filter((s: SeekerPreferenceEntity) => Boolean(s.seeker?.identityVerified)).length;
+          setVerifiedCount(count > 0 ? count : list.length);
+        })
+        .catch(() => {});
+    } else {
+      onboardingService
+        .getRooms({ userId: user.id })
+        .then((data) => {
+          const list = data || [];
+          const count = list.filter((r: RoomEntity) => Boolean(r.host?.identityVerified)).length;
+          setVerifiedCount(count > 0 ? count : list.length);
+        })
+        .catch(() => {});
+    }
+  }, [user?.id, userProfile.role]);
+
+  const fetchProfileData = useCallback(() => {
+    setRefreshKey((prev) => prev + 1);
+  }, []);
 
   const [lifestyle, setLifestyle] = useState({
     smoking: 'never',
@@ -514,7 +594,6 @@ export default function ProfilePage() {
     setIsEditSeekerOpen(true);
   };
 
-  const location = useLocation();
   useEffect(() => {
     if (!loading) {
       if (location.state?.openAddListing || location.state?.openEditRoom) {
@@ -677,8 +756,232 @@ export default function ProfilePage() {
         </div>
       )}
 
-      {/* Main Profile Layout */}
-      {userProfile.role === 'host' ? (
+      {/* Navigation Tabs */}
+      <div className="flex items-center gap-2 border-b border-slate-200/80 pb-3 overflow-x-auto">
+        <button
+          type="button"
+          onClick={() => setActiveTab('overview')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'overview'
+              ? 'bg-slate-900 text-white shadow-xs'
+              : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <LayoutDashboard className="h-4 w-4" />
+          <span>Dashboard Overview</span>
+          {pendingReceivedCount > 0 && (
+            <span className="h-4 min-w-4 px-1 rounded-full bg-rose-500 text-white text-[10px] flex items-center justify-center font-bold">
+              {pendingReceivedCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('profile')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-xs font-bold transition-all cursor-pointer ${
+            activeTab === 'profile'
+              ? 'bg-slate-900 text-white shadow-xs'
+              : 'bg-white text-slate-600 hover:text-slate-900 border border-slate-200 hover:bg-slate-50'
+          }`}
+        >
+          <User className="h-4 w-4" />
+          <span>Profile & Preferences</span>
+        </button>
+      </div>
+
+      {/* 1. OVERVIEW TAB: Dashboard Metrics, Roommate, Connection Requests & Active Listing */}
+      {activeTab === 'overview' && (
+        <div className="space-y-6 animate-in fade-in duration-200">
+          {/* Active Tenancy & Roommate Banner (if any) */}
+          {activeRoommate && (
+            <YourRoommateSection
+              roommate={activeRoommate}
+              onAgreementEnded={() => {
+                agreementService.getActiveRoommate().then(setActiveRoommate).catch(() => {});
+              }}
+            />
+          )}
+
+          {/* Metric Cards Row */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <MetricCard
+              label={userProfile.role === 'host' ? 'Verified Seekers' : 'Verified Hosts'}
+              value={verifiedCount}
+            />
+            <MetricCard label="Connected" value={connectedCount} />
+            <MetricCard label="Pending Requests" value={pendingReceivedCount} />
+            <MetricCard label="Sent Interests" value={sentInterests.length} />
+          </div>
+
+          {/* Split 2-Column: Left = Connection Requests, Right = Active Listing */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Left Column: Recent Received & Sent Requests */}
+            <div className="bg-white rounded-3xl border border-slate-200/90 p-6 shadow-2xs space-y-4">
+              <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <Heart className="h-4 w-4 text-rose-500 fill-rose-500" /> Connection Requests
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    Manage incoming requests and sent roommate connections.
+                  </p>
+                </div>
+                {(receivedInterests.length > 0 || sentInterests.length > 0) && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllInterestsModal(true)}
+                    className="text-xs font-bold text-slate-900 hover:text-emerald-600 transition-colors cursor-pointer"
+                  >
+                    View All ({receivedInterests.length + sentInterests.length})
+                  </button>
+                )}
+              </div>
+
+              {receivedInterests.filter((i) => i.status === 'pending').length === 0 ? (
+                <div className="p-8 text-center text-xs text-slate-400 space-y-2">
+                  <Heart className="h-8 w-8 text-slate-200 mx-auto" />
+                  <p>No pending received requests at the moment.</p>
+                  {sentInterests.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllInterestsModal(true)}
+                      className="text-xs font-semibold text-slate-900 hover:underline pt-1 inline-block cursor-pointer"
+                    >
+                      View {sentInterests.length} sent interest{sentInterests.length > 1 ? 's' : ''}
+                    </button>
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {receivedInterests
+                    .filter((i) => i.status === 'pending')
+                    .slice(0, 3)
+                    .map((item) => {
+                      const senderName = item.sender
+                        ? `${item.sender.firstName} ${item.sender.lastName || ''}`.trim()
+                        : 'Interested User';
+                      return (
+                        <div
+                          key={item.id}
+                          className="p-3.5 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3 text-xs"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            {item.sender?.selfieUrl ? (
+                              <img
+                                src={item.sender.selfieUrl}
+                                alt={senderName}
+                                className="h-9 w-9 rounded-full object-cover border border-slate-200 shrink-0"
+                              />
+                            ) : (
+                              <div className="h-9 w-9 rounded-full bg-slate-900 text-white font-bold text-xs flex items-center justify-center shrink-0">
+                                {senderName.charAt(0).toUpperCase()}
+                              </div>
+                            )}
+                            <div className="truncate">
+                              <p className="font-bold text-slate-900 truncate">{senderName}</p>
+                              <p className="text-[11px] text-slate-400 truncate">
+                                Interested in your {item.targetType === 'room' ? 'Room' : 'Preference'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <button
+                              type="button"
+                              disabled={processingId === item.id}
+                              onClick={() => acceptInterest(item.id)}
+                              className="py-1 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs transition cursor-pointer"
+                            >
+                              Accept
+                            </button>
+                            <button
+                              type="button"
+                              disabled={processingId === item.id}
+                              onClick={() => declineInterest(item.id)}
+                              className="py-1 px-2.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-600 text-slate-600 font-semibold text-xs transition cursor-pointer"
+                            >
+                              Decline
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                </div>
+              )}
+            </div>
+
+            {/* Right Column: Active Listing / Preference Card */}
+            <div className="space-y-4">
+              {userProfile.role === 'host' ? (
+                room ? (
+                  <ActiveListingCard
+                    title={room.title || room.roomType.replace(/_/g, ' ')}
+                    subtitle={`${room.location} • ₹${room.monthlyRent.toLocaleString('en-IN')}/mo • ${
+                      (room.availableSlots ?? 0) > 0
+                        ? `${room.availableSlots} slot${(room.availableSlots ?? 0) > 1 ? 's' : ''} available`
+                        : 'Fully Occupied'
+                    }`}
+                    imageUrl={room.images?.[0]}
+                    fallbackInitial={userProfile.firstName || 'H'}
+                    badgeText={room.isActive === false || (room.availableSlots ?? 0) <= 0 ? 'Inactive' : 'Active'}
+                    isActive={room.isActive !== false && (room.availableSlots ?? 0) > 0}
+                    buttonText="Manage Room Details"
+                    onManage={() => {
+                      setActiveTab('profile');
+                      openEditRoom();
+                    }}
+                  />
+                ) : (
+                  <ActiveListingCard
+                    title="No Active Listing"
+                    subtitle="You haven't listed any room yet. Add one to receive roommate requests."
+                    badgeText="Inactive"
+                    isActive={false}
+                    buttonText="Add Room Listing"
+                    onManage={() => {
+                      setActiveTab('profile');
+                      openEditRoom();
+                    }}
+                  />
+                )
+              ) : seekerPref ? (
+                <ActiveListingCard
+                  title={seekerPref.roomTypePreference.replace(/_/g, ' ')}
+                  subtitle={`${seekerPref.preferredLocation} • Max Budget ₹${seekerPref.maxBudget.toLocaleString('en-IN')}/mo`}
+                  imageUrl={userProfile.selfieUrl}
+                  fallbackInitial={userProfile.firstName || 'S'}
+                  badgeText={seekerPref.isActive === false ? 'Inactive' : 'Active'}
+                  isActive={seekerPref.isActive !== false}
+                  buttonText="Manage Preferences"
+                  onManage={() => {
+                    setActiveTab('profile');
+                    openEditSeeker();
+                  }}
+                />
+              ) : (
+                <ActiveListingCard
+                  title="No Active Preference"
+                  subtitle="Set your room preferences so compatible hosts can find you."
+                  badgeText="Inactive"
+                  isActive={false}
+                  buttonText="Add Search Preference"
+                  onManage={() => {
+                    setActiveTab('profile');
+                    openEditSeeker();
+                  }}
+                />
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2. PROFILE & PREFERENCES TAB */}
+      {activeTab === 'profile' && (
+        <>
+          {/* Main Profile Layout */}
+          {userProfile.role === 'host' ? (
         /* HOST LAYOUT: Left side Personal Details, Right side Room Details */
         <div className="grid gap-8 lg:grid-cols-3">
           {/* Left Column: Personal Profile & Verification */}
@@ -1295,6 +1598,8 @@ export default function ProfilePage() {
             </Card>
           </div>
         </div>
+      )}
+        </>
       )}
 
       {/* EDIT PROFILE MODAL */}
@@ -1915,6 +2220,204 @@ export default function ProfilePage() {
                 </Button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* ALL CONNECTION REQUESTS MODAL */}
+      {showAllInterestsModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-xl relative max-h-[85vh] overflow-y-auto">
+            <button
+              type="button"
+              onClick={() => setShowAllInterestsModal(false)}
+              className="absolute top-5 right-5 p-2 rounded-full bg-slate-100 text-slate-500 hover:text-slate-900 hover:bg-slate-200 transition-colors cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            <div>
+              <h3 className="text-lg font-bold text-slate-900 flex items-center gap-2">
+                <Heart className="h-5 w-5 text-rose-500 fill-rose-500" /> Connection Requests
+              </h3>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Manage incoming and outgoing roommate connection requests.
+              </p>
+            </div>
+
+            {/* Received Requests */}
+            <div className="space-y-3 pt-2">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Received ({receivedInterests.length})
+              </h4>
+              {receivedInterests.length === 0 ? (
+                <p className="text-xs text-slate-400 py-3 text-center">No incoming requests yet.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {receivedInterests.map((item) => {
+                    const senderName = item.sender
+                      ? `${item.sender.firstName} ${item.sender.lastName || ''}`.trim()
+                      : 'A User';
+                    const isConnected = item.status === 'accepted';
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="p-3 rounded-2xl bg-slate-50 border border-slate-100 space-y-2 text-xs"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2">
+                            {item.sender?.selfieUrl ? (
+                              <img
+                                src={item.sender.selfieUrl}
+                                alt={senderName}
+                                className="h-8 w-8 rounded-full object-cover border border-slate-200"
+                              />
+                            ) : (
+                              <div className="h-8 w-8 rounded-full bg-slate-900 text-white font-bold flex items-center justify-center">
+                                {senderName.charAt(0).toUpperCase()}
+                              </div>
+                            )}
+                            <div>
+                              <p className="font-bold text-slate-900">{senderName}</p>
+                              <p className="text-[10px] text-slate-400 capitalize">
+                                {item.sender?.role || 'User'} • Interested in your{' '}
+                                {item.targetType === 'room' ? 'Room' : 'Profile'}
+                              </p>
+                            </div>
+                          </div>
+
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              isConnected
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : item.status === 'room_filled'
+                                ? 'bg-slate-200 text-slate-700'
+                                : item.status === 'declined'
+                                ? 'bg-slate-200 text-slate-700'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {isConnected ? 'ACCEPTED' : item.status === 'room_filled' ? 'ROOM FILLED' : item.status.toUpperCase()}
+                          </span>
+                        </div>
+
+                        {item.status === 'pending' && !isConnected && (
+                          <div className="flex items-center gap-2 pt-1">
+                            <button
+                              type="button"
+                              disabled={processingId === item.id}
+                              onClick={() => acceptInterest(item.id)}
+                              className="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <Check className="h-3 w-3" /> Accept
+                            </button>
+                            <button
+                              type="button"
+                              disabled={processingId === item.id}
+                              onClick={() => declineInterest(item.id)}
+                              className="flex-1 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-rose-50 hover:text-rose-600 text-slate-600 font-semibold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                            >
+                              <X className="h-3 w-3" /> Decline
+                            </button>
+                          </div>
+                        )}
+
+                        {isConnected && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowAllInterestsModal(false);
+                              if (item.sender?.id) {
+                                navigate(ROUTES.MESSAGES, {
+                                  state: {
+                                    recipientId: item.sender.id,
+                                    recipientName: senderName,
+                                  },
+                                });
+                              } else {
+                                navigate(ROUTES.MESSAGES);
+                              }
+                            }}
+                            className="text-[11px] font-semibold text-slate-900 hover:underline flex items-center gap-1 pt-0.5 cursor-pointer"
+                          >
+                            <MessageSquare className="h-3 w-3 text-slate-700" />
+                            Message in App
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Sent Requests */}
+            <div className="space-y-3 pt-3 border-t border-slate-100">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">
+                Sent ({sentInterests.length})
+              </h4>
+              {sentInterests.length === 0 ? (
+                <p className="text-xs text-slate-400 py-3 text-center">No sent requests yet.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {sentInterests.map((item) => {
+                    const receiverName = item.receiver
+                      ? `${item.receiver.firstName} ${item.receiver.lastName || ''}`.trim()
+                      : 'Community Match';
+                    const isConnected = item.status === 'accepted';
+
+                    return (
+                      <div
+                        key={item.id}
+                        className="p-3 rounded-2xl bg-slate-50 border border-slate-100 space-y-1.5 text-xs"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-slate-900">{receiverName}</span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              isConnected
+                                ? 'bg-emerald-100 text-emerald-800'
+                                : item.status === 'room_filled'
+                                ? 'bg-slate-200 text-slate-700'
+                                : item.status === 'declined'
+                                ? 'bg-rose-100 text-rose-800'
+                                : 'bg-amber-100 text-amber-800'
+                            }`}
+                          >
+                            {isConnected ? 'ACCEPTED' : item.status === 'room_filled' ? 'ROOM FILLED' : item.status.toUpperCase()}
+                          </span>
+                        </div>
+                        <p className="text-[10px] text-slate-400">
+                          Sent for {item.targetType === 'room' ? 'Room Listing' : 'Roommate Profile'}
+                        </p>
+                        {isConnected && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowAllInterestsModal(false);
+                              if (item.receiver?.id) {
+                                navigate(ROUTES.MESSAGES, {
+                                  state: {
+                                    recipientId: item.receiver.id,
+                                    recipientName: receiverName,
+                                  },
+                                });
+                              } else {
+                                navigate(ROUTES.MESSAGES);
+                              }
+                            }}
+                            className="text-[11px] font-semibold text-slate-900 hover:underline flex items-center gap-1 pt-0.5 cursor-pointer"
+                          >
+                            <MessageSquare className="h-3 w-3 text-slate-700" />
+                            Message in App
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
