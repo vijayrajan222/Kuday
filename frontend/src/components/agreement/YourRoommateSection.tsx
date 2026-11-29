@@ -25,6 +25,17 @@ interface YourRoommateSectionProps {
   onAgreementEnded?: () => void;
 }
 
+const formatDisplayDate = (d?: string | Date) => {
+  if (!d) return '';
+  const parsed = typeof d === 'string' ? new Date(d) : d;
+  if (isNaN(parsed.getTime())) return String(d);
+  return parsed.toLocaleDateString('en-US', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+};
+
 export const YourRoommateSection: React.FC<YourRoommateSectionProps> = ({
   roommate,
   onAgreementEnded,
@@ -227,11 +238,11 @@ export const YourRoommateSection: React.FC<YourRoommateSectionProps> = ({
                       <span>Move-in Date</span>
                     </div>
                     <p className="text-xs font-bold text-slate-900">
-                      {commonTerms.moveInDate || startDate || 'Active'}
+                      {formatDisplayDate(commonTerms.moveInDate || startDate) || 'Active'}
                     </p>
                     <p className="text-[11px] text-slate-500 mt-0.5">
                       Duration: {commonTerms.durationMonths} months
-                      {endDate ? ` (until ${endDate})` : ''}
+                      {endDate ? ` (until ${formatDisplayDate(endDate)})` : ''}
                     </p>
                   </div>
 

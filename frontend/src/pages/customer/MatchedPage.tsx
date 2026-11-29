@@ -16,6 +16,12 @@ import {
   Users,
   ShieldAlert,
   Lock,
+  Sparkles,
+  Inbox,
+  Send,
+  ArrowRight,
+  Compass,
+  HeartHandshake,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useInterest } from '@/hooks/useInterest';
@@ -31,6 +37,101 @@ import type { Visit, TimeSlot } from '@/types/visit.types';
 import type { ActiveRoommateResponse } from '@/types/agreement.types';
 import { YourRoommateSection } from '@/components/agreement/YourRoommateSection';
 import { ReportUserModal } from '@/components/common/ReportUserModal';
+
+interface EmptyStateCardProps {
+  icon: React.ElementType;
+  title: string;
+  description: string;
+  badge?: string;
+  badgeColor?: 'emerald' | 'sky' | 'purple' | 'slate';
+  primaryActionLabel?: string;
+  onPrimaryAction?: () => void;
+  secondaryActionLabel?: string;
+  onSecondaryAction?: () => void;
+  tip?: string;
+}
+
+function EmptyStateCard({
+  icon: Icon,
+  title,
+  description,
+  badge,
+  badgeColor = 'slate',
+  primaryActionLabel,
+  onPrimaryAction,
+  secondaryActionLabel,
+  onSecondaryAction,
+  tip,
+}: EmptyStateCardProps) {
+  const badgeClasses = {
+    emerald: 'bg-emerald-50 text-emerald-700 border-emerald-200/80',
+    sky: 'bg-sky-50 text-sky-700 border-sky-200/80',
+    purple: 'bg-purple-50 text-purple-700 border-purple-200/80',
+    slate: 'bg-slate-100 text-slate-700 border-slate-200/80',
+  }[badgeColor];
+
+  const glowClasses = {
+    emerald: 'bg-emerald-500/10 text-emerald-600',
+    sky: 'bg-sky-500/10 text-sky-600',
+    purple: 'bg-purple-500/10 text-purple-600',
+    slate: 'bg-slate-500/10 text-slate-600',
+  }[badgeColor];
+
+  return (
+    <div className="rounded-3xl border border-slate-200/80 bg-linear-to-b from-white to-slate-50/60 p-8 sm:p-10 text-center shadow-2xs">
+      <div className="max-w-md mx-auto space-y-3.5">
+        <div className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${glowClasses} border border-slate-200/60 shadow-xs mb-2`}>
+          <Icon className="h-6 w-6" />
+        </div>
+
+        {badge && (
+          <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${badgeClasses}`}>
+            {badge}
+          </span>
+        )}
+
+        <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight">
+          {title}
+        </h3>
+
+        <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+          {description}
+        </p>
+
+        {(primaryActionLabel || secondaryActionLabel) && (
+          <div className="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+            {primaryActionLabel && onPrimaryAction && (
+              <button
+                type="button"
+                onClick={onPrimaryAction}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition-colors shadow-2xs cursor-pointer"
+              >
+                <span>{primaryActionLabel}</span>
+                <ArrowRight className="h-3 w-3" />
+              </button>
+            )}
+            {secondaryActionLabel && onSecondaryAction && (
+              <button
+                type="button"
+                onClick={onSecondaryAction}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+              >
+                <span>{secondaryActionLabel}</span>
+              </button>
+            )}
+          </div>
+        )}
+
+        {tip && (
+          <div className="pt-4 border-t border-slate-200/60 text-[11px] text-slate-500 bg-white/70 rounded-xl p-2.5 border border-slate-100 flex items-center justify-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5 text-amber-500 shrink-0" />
+            <span>{tip}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
 
 export default function MatchedPage() {
   const navigate = useNavigate();
@@ -362,6 +463,9 @@ export default function MatchedPage() {
     return deduplicated;
   }, [receivedInterests, sentInterests, user?.id, activeRoommatePartnerIds]);
 
+  const [activeTab, setActiveTab] = useState<'all' | 'matched' | 'received' | 'sent'>('all');
+  const totalActivityCount = mutualMatches.length + pendingReceived.length + pendingSent.length;
+
   return (
     <div className="space-y-10">
       {/* Page Header */}
@@ -383,13 +487,258 @@ export default function MatchedPage() {
         />
       )}
 
+      {/* Metric Cards Bar */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+        <button
+          type="button"
+          onClick={() => setActiveTab('matched')}
+          className={`flex items-center justify-between p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+            activeTab === 'matched'
+              ? 'border-emerald-500/80 bg-emerald-50/50 shadow-xs ring-2 ring-emerald-500/20'
+              : 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="space-y-1">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+              Mutual Matches
+            </span>
+            <span className="text-2xl font-black text-slate-900 block">
+              {mutualMatches.length}
+            </span>
+            <span className="text-[11px] text-emerald-700 font-medium block">
+              Active connections &amp; agreements
+            </span>
+          </div>
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-100/70 text-emerald-700 shrink-0">
+            <HeartHandshake className="h-5 w-5" />
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('received')}
+          className={`flex items-center justify-between p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+            activeTab === 'received'
+              ? 'border-sky-500/80 bg-sky-50/50 shadow-xs ring-2 ring-sky-500/20'
+              : 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="space-y-1">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+              Received Interests
+            </span>
+            <span className="text-2xl font-black text-slate-900 block">
+              {pendingReceived.length}
+            </span>
+            <span className="text-[11px] text-sky-700 font-medium block">
+              Awaiting your response
+            </span>
+          </div>
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-100/70 text-sky-700 shrink-0">
+            <Inbox className="h-5 w-5" />
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setActiveTab('sent')}
+          className={`flex items-center justify-between p-4 rounded-2xl border text-left transition-all cursor-pointer ${
+            activeTab === 'sent'
+              ? 'border-purple-500/80 bg-purple-50/50 shadow-xs ring-2 ring-purple-500/20'
+              : 'border-slate-200/90 bg-white hover:border-slate-300 hover:shadow-xs'
+          }`}
+        >
+          <div className="space-y-1">
+            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider block">
+              Sent Interests
+            </span>
+            <span className="text-2xl font-black text-slate-900 block">
+              {pendingSent.length}
+            </span>
+            <span className="text-[11px] text-purple-700 font-medium block">
+              Pending review by others
+            </span>
+          </div>
+          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-purple-100/70 text-purple-700 shrink-0">
+            <Send className="h-5 w-5" />
+          </div>
+        </button>
+      </div>
+
+      {/* Segmented Filter Pills */}
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="inline-flex items-center gap-1 p-1 bg-slate-100/90 rounded-2xl border border-slate-200/80 text-xs font-semibold">
+          <button
+            type="button"
+            onClick={() => setActiveTab('all')}
+            className={`px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${
+              activeTab === 'all'
+                ? 'bg-white text-slate-900 shadow-2xs font-bold'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            All Activity
+            <span className="ml-1.5 px-1.5 py-0.5 text-[10px] rounded-md bg-slate-200/70 text-slate-700">
+              {totalActivityCount}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('matched')}
+            className={`px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${
+              activeTab === 'matched'
+                ? 'bg-white text-slate-900 shadow-2xs font-bold'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Matched
+            <span className="ml-1.5 px-1.5 py-0.5 text-[10px] rounded-md bg-emerald-100 text-emerald-800 font-bold">
+              {mutualMatches.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('received')}
+            className={`px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${
+              activeTab === 'received'
+                ? 'bg-white text-slate-900 shadow-2xs font-bold'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Received
+            <span className="ml-1.5 px-1.5 py-0.5 text-[10px] rounded-md bg-sky-100 text-sky-800 font-bold">
+              {pendingReceived.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab('sent')}
+            className={`px-3.5 py-1.5 rounded-xl transition-all cursor-pointer ${
+              activeTab === 'sent'
+                ? 'bg-white text-slate-900 shadow-2xs font-bold'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Sent
+            <span className="ml-1.5 px-1.5 py-0.5 text-[10px] rounded-md bg-purple-100 text-purple-800 font-bold">
+              {pendingSent.length}
+            </span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => navigate(ROUTES.EXPLORE)}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700 hover:text-slate-900 hover:underline cursor-pointer"
+        >
+          <Compass className="h-3.5 w-3.5 text-slate-500" />
+          <span>Explore Discover Listings</span>
+          <ArrowRight className="h-3 w-3" />
+        </button>
+      </div>
+
+      {/* Hero Empty State when All tab is selected and there are no items */}
+      {activeTab === 'all' && totalActivityCount === 0 ? (
+        <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-linear-to-b from-white via-slate-50/50 to-slate-100/40 p-8 sm:p-10 text-center shadow-2xs">
+          {/* Ambient decorative background glow */}
+          <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-56 w-96 rounded-full bg-emerald-100/30 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 right-1/4 h-56 w-72 rounded-full bg-sky-100/30 blur-3xl" />
+
+          <div className="relative z-10 max-w-xl mx-auto space-y-4">
+            <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-linear-to-br from-slate-900 to-slate-800 text-white shadow-md shadow-slate-900/10 mb-2">
+              <Compass className="h-8 w-8 text-emerald-400" />
+            </div>
+
+            <div className="space-y-2">
+              <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                No Pending Interests or Matches
+              </h3>
+              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                Your connections hub is ready! Explore rooms and compatible flatmates on Discover. When you send an interest or accept an incoming request, they will appear right here.
+              </p>
+            </div>
+
+            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => navigate(ROUTES.EXPLORE)}
+                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition-all shadow-xs hover:shadow-md cursor-pointer"
+              >
+                <Compass className="h-4 w-4 text-emerald-400" />
+                <span>Explore Discover Page</span>
+                <ArrowRight className="h-3.5 w-3.5" />
+              </button>
+
+              <button
+                type="button"
+                onClick={() => navigate(ROUTES.PROFILE)}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-all cursor-pointer"
+              >
+                <span>Update Profile Preferences</span>
+              </button>
+            </div>
+
+            {/* 3 Quick highlights */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-6 border-t border-slate-200/60 text-left">
+              <div className="rounded-2xl bg-white/80 border border-slate-200/60 p-3.5 shadow-2xs">
+                <div className="flex items-center gap-2 font-bold text-slate-900 text-xs mb-1">
+                  <Users className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Find Roommates</span>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-normal">
+                  Browse profiles matched to your budget, habits, and location.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-white/80 border border-slate-200/60 p-3.5 shadow-2xs">
+                <div className="flex items-center gap-2 font-bold text-slate-900 text-xs mb-1">
+                  <Send className="h-3.5 w-3.5 text-sky-600" />
+                  <span>Send Interests</span>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-normal">
+                  Connect with 1-click. Mutual acceptance unlocks in-app chat.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-white/80 border border-slate-200/60 p-3.5 shadow-2xs">
+                <div className="flex items-center gap-2 font-bold text-slate-900 text-xs mb-1">
+                  <Calendar className="h-3.5 w-3.5 text-purple-600" />
+                  <span>Visits &amp; Agreements</span>
+                </div>
+                <p className="text-[11px] text-slate-500 leading-normal">
+                  Schedule in-person room visits and draft legally backed digital leases.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <>
       {/* Section 1: Received Interests */}
+      {(activeTab === 'all' || activeTab === 'received') && (
       <section className="space-y-4">
-        <div className="flex items-center gap-2">
-          <h2 className="text-base font-bold text-slate-900">Received Interests</h2>
-          <span className="rounded-md bg-slate-100 text-slate-700 px-2 py-0.5 text-xs font-bold">
-            {pendingReceived.length}
-          </span>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-50 text-sky-700 border border-sky-200">
+              <Inbox className="h-4 w-4" />
+            </div>
+            <h2 className="text-base font-bold text-slate-900">Received Interests</h2>
+            <span className="rounded-md bg-sky-50 text-sky-700 border border-sky-200 px-2 py-0.5 text-xs font-bold">
+              {pendingReceived.length}
+            </span>
+          </div>
+          {pendingReceived.length > 0 && activeTab === 'all' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('received')}
+              className="text-xs text-slate-500 hover:text-slate-800 font-medium"
+            >
+              View all ({pendingReceived.length}) &rarr;
+            </button>
+          )}
         </div>
 
         {pendingReceived.length > 0 ? (
@@ -494,20 +843,49 @@ export default function MatchedPage() {
               );
             })}
           </div>
+        ) : activeTab === 'received' ? (
+          <EmptyStateCard
+            icon={Inbox}
+            badge="Incoming Requests"
+            badgeColor="sky"
+            title="Your Received Inbox is Clear"
+            description="You don't have any pending interest requests from other members right now. When hosts or seekers express interest in your listing or profile, they will appear here for you to accept or decline."
+            primaryActionLabel="Browse Potential Flatmates"
+            onPrimaryAction={() => navigate(ROUTES.EXPLORE)}
+            secondaryActionLabel="Update Profile"
+            onSecondaryAction={() => navigate(ROUTES.PROFILE)}
+            tip="Pro-Tip: Keeping your budget and move-in date up-to-date helps seekers find you faster."
+          />
         ) : (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 p-6 text-center text-xs text-slate-400">
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 p-5 text-center text-xs text-slate-400">
             No pending received interests at the moment.
           </div>
         )}
       </section>
+      )}
 
       {/* Section 2: Sent Interests */}
+      {(activeTab === 'all' || activeTab === 'sent') && (
       <section className="space-y-4">
-        <div className="flex items-center gap-2">
-          <h2 className="text-base font-bold text-slate-900">Sent Interests</h2>
-          <span className="rounded-md bg-slate-100 text-slate-700 px-2 py-0.5 text-xs font-bold">
-            {pendingSent.length}
-          </span>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-purple-50 text-purple-700 border border-purple-200">
+              <Send className="h-3.5 w-3.5" />
+            </div>
+            <h2 className="text-base font-bold text-slate-900">Sent Interests</h2>
+            <span className="rounded-md bg-purple-50 text-purple-700 border border-purple-200 px-2 py-0.5 text-xs font-bold">
+              {pendingSent.length}
+            </span>
+          </div>
+          {pendingSent.length > 0 && activeTab === 'all' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('sent')}
+              className="text-xs text-slate-500 hover:text-slate-800 font-medium cursor-pointer"
+            >
+              View all ({pendingSent.length}) &rarr;
+            </button>
+          )}
         </div>
 
         {pendingSent.length > 0 ? (
@@ -596,21 +974,47 @@ export default function MatchedPage() {
               );
             })}
           </div>
+        ) : activeTab === 'sent' ? (
+          <EmptyStateCard
+            icon={Send}
+            badge="Outgoing Interests"
+            badgeColor="purple"
+            title="No Sent Interests Pending"
+            description="You haven't sent any interest requests yet. Find rooms and compatible roommates on Discover and send an interest with a single click."
+            primaryActionLabel="Find Rooms & Seekers"
+            onPrimaryAction={() => navigate(ROUTES.EXPLORE)}
+            tip="Pro-Tip: You can cancel pending interests at any time before they are accepted."
+          />
         ) : (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 p-6 text-center text-xs text-slate-400">
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 p-5 text-center text-xs text-slate-400">
             No pending sent interests. Explore profiles on the Discover page to connect.
           </div>
         )}
       </section>
+      )}
 
       {/* Section 3: Matched (Mutual Accepted Connections) */}
+      {(activeTab === 'all' || activeTab === 'matched') && (
       <section className="space-y-4 pt-2">
-        <div className="flex items-center gap-2">
-          <Users className="h-5 w-5 text-slate-800" />
-          <h2 className="text-xl font-bold text-slate-900 tracking-tight">Matched</h2>
-          <span className="rounded-md bg-slate-100 text-slate-700 px-2 py-0.5 text-xs font-bold">
-            {mutualMatches.length}
-          </span>
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <Users className="h-4 w-4" />
+            </div>
+            <h2 className="text-base sm:text-xl font-bold text-slate-900 tracking-tight">Matched</h2>
+            <span className="rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 text-xs font-bold">
+              {mutualMatches.length}
+            </span>
+          </div>
+          {mutualMatches.length > 0 && activeTab === 'all' && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('matched')}
+              className="text-xs text-slate-500 hover:text-slate-800 font-medium cursor-pointer"
+            >
+              View all ({mutualMatches.length}) &rarr;
+            </button>
+          )}
         </div>
 
         {mutualMatches.length > 0 ? (
@@ -1115,13 +1519,27 @@ export default function MatchedPage() {
               );
             })}
           </div>
+        ) : activeTab === 'matched' ? (
+          <EmptyStateCard
+            icon={HeartHandshake}
+            badge="Mutual Connections"
+            badgeColor="emerald"
+            title="No Mutual Matches Yet"
+            description="When you and another member accept each other's interest, you'll be connected here to chat, schedule room visits, and finalize your legal rental agreement."
+            primaryActionLabel="Explore Discover Profiles"
+            onPrimaryAction={() => navigate(ROUTES.EXPLORE)}
+            tip="Pro-Tip: Sending a friendly intro message with your interest increases acceptance rates by 40%."
+          />
         ) : (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 p-8 text-center text-xs text-slate-400">
+          <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 p-5 text-center text-xs text-slate-400">
             No mutual matches yet. When someone accepts your interest or you accept theirs, they will
             appear here as a verified Matched roommate.
           </div>
         )}
       </section>
+      )}
+      </>
+      )}
 
       {/* Matched Details Inspection Modal */}
       {selectedMatch && (
