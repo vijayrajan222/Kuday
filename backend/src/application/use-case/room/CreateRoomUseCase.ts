@@ -1,7 +1,7 @@
 import type { ICreateRoomUseCase } from "@application/interfaces/use-case/room/ICreateRoomUseCase";
 import type { IRoomRepository } from "@application/interfaces/repository/IRoomRepository";
 import type { IUserRepository } from "@application/interfaces/repository/IUserRepository";
-import type { ICloudinaryService } from "@application/interfaces/services/ICloudinaryService";
+import type { IStorageService } from "@application/interfaces/services/IStorageService";
 import type { CreateRoomDto } from "@application/dto/room/CreateRoomDto";
 import type { RoomEntity } from "@domain/entities/RoomEntity";
 
@@ -9,7 +9,7 @@ export class CreateRoomUseCase implements ICreateRoomUseCase {
     constructor(
         private roomRepository: IRoomRepository,
         private userRepository: IUserRepository,
-        private cloudinaryService: ICloudinaryService
+        private storageService: IStorageService
     ) {}
 
     async execute(dto: CreateRoomDto): Promise<RoomEntity> {
@@ -30,7 +30,7 @@ export class CreateRoomUseCase implements ICreateRoomUseCase {
         if (imagesBase64 && imagesBase64.length > 0) {
             const uploadedUrls = await Promise.all(
                 imagesBase64.map((imgBase64) =>
-                    this.cloudinaryService.uploadImage(imgBase64, "kuday_rooms")
+                    this.storageService.uploadImage(imgBase64, "kuday_rooms")
                 )
             );
             finalImages = [...finalImages, ...uploadedUrls];

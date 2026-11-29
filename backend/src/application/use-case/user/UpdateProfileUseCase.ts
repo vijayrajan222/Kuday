@@ -2,12 +2,12 @@ import type { IUserRepository } from "@application/interfaces/repository/IUserRe
 import type { IUpdateProfileUseCase } from "@application/interfaces/use-case/user/IUpdateProfileUseCase";
 import type { UpdateProfileDto } from "@application/dto/user/UpdateProfileDto";
 import type { UserEntity } from "@domain/entities/UserEntity";
-import type { ICloudinaryService } from "@application/interfaces/services/ICloudinaryService";
+import type { IStorageService } from "@application/interfaces/services/IStorageService";
 
 export class UpdateProfileUseCase implements IUpdateProfileUseCase {
     constructor(
         private userRepository: IUserRepository,
-        private cloudinaryService?: ICloudinaryService
+        private storageService?: IStorageService
     ) {}
 
     async execute(dto: UpdateProfileDto): Promise<UserEntity> {
@@ -49,10 +49,10 @@ export class UpdateProfileUseCase implements IUpdateProfileUseCase {
         if (dto.bio !== undefined) profileUpdates.bio = dto.bio;
 
         if (dto.selfieBase64) {
-            if (!this.cloudinaryService) {
-                throw new Error("Cloudinary service is not configured for image uploads");
+            if (!this.storageService) {
+                throw new Error("Storage service is not configured for image uploads");
             }
-            const selfieUrl = await this.cloudinaryService.uploadImage(dto.selfieBase64, "kuday_selfies");
+            const selfieUrl = await this.storageService.uploadImage(dto.selfieBase64, "kuday_selfies");
             profileUpdates.selfieUrl = selfieUrl;
         } else if (dto.selfieUrl !== undefined) {
             profileUpdates.selfieUrl = dto.selfieUrl;

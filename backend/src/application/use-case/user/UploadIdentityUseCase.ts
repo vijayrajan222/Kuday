@@ -2,13 +2,13 @@ import type { IUserRepository } from "@application/interfaces/repository/IUserRe
 import type { IUploadIdentityUseCase } from "@application/interfaces/use-case/user/IUploadIdentityUseCase";
 import type { UploadIdentityDto } from "@application/dto/user/UploadIdentityDto";
 import type { UserEntity } from "@domain/entities/UserEntity";
-import type { ICloudinaryService } from "@application/interfaces/services/ICloudinaryService";
+import type { IStorageService } from "@application/interfaces/services/IStorageService";
 import type { INotificationRepository } from "@application/interfaces/repository/INotificationRepository";
 
 export class UploadIdentityUseCase implements IUploadIdentityUseCase {
     constructor(
         private userRepository: IUserRepository,
-        private cloudinaryService: ICloudinaryService,
+        private storageService: IStorageService,
         private notificationRepository?: INotificationRepository
     ) {}
 
@@ -18,8 +18,8 @@ export class UploadIdentityUseCase implements IUploadIdentityUseCase {
             throw new Error("User not found");
         }
 
-        const idCardUrl = await this.cloudinaryService.uploadImage(dto.idCardBase64, "kuday_identity_cards");
-        const selfieUrl = await this.cloudinaryService.uploadImage(dto.selfieBase64, "kuday_selfies");
+        const idCardUrl = await this.storageService.uploadImage(dto.idCardBase64, "kuday_identity_cards");
+        const selfieUrl = await this.storageService.uploadImage(dto.selfieBase64, "kuday_selfies");
 
         // Set identityVerified to false and identityStatus to pending so Admin must review & approve
         const updatedUser = await this.userRepository.updateProfile(dto.userId, {

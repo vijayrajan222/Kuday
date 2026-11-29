@@ -23,7 +23,7 @@ import { HashService } from "@infrastructure/services/HashingService";
 import { OtpService } from "@infrastructure/services/OtpServices";
 import { NodemailerMailService } from "@infrastructure/services/NodemailerService";
 import { JwtService } from "@infrastructure/services/JwtServices";
-import { CloudinaryService } from "@infrastructure/services/CloudinaryService";
+import { S3StorageService } from "@infrastructure/services/S3StorageService";
 import { RazorpayService } from "@infrastructure/services/RazorpayService";
 import { WalletService } from "@infrastructure/services/WalletService";
 
@@ -203,7 +203,7 @@ export function setupAppDependencies(app: Express): SocketGateway {
     const otpservice = new OtpService();
     const mailer = new NodemailerMailService();
     const jwtService = new JwtService();
-    const cloudinaryService = new CloudinaryService();
+    const storageService = new S3StorageService();
     const razorpayService = new RazorpayService();
     const walletService = new WalletService(walletrepo, walletTxRepo);
 
@@ -217,9 +217,9 @@ export function setupAppDependencies(app: Express): SocketGateway {
     const resetPasswordUseCase = new ResetPasswordUseCase(userrepo, hasher);
     const refreshTokenUseCase = new RefreshTokenUseCase(userrepo, jwtService);
 
-    const updateProfileUseCase = new UpdateProfileUseCase(userrepo, cloudinaryService);
+    const updateProfileUseCase = new UpdateProfileUseCase(userrepo, storageService);
     const updateRoleUseCase = new UpdateRoleUseCase(userrepo, roomrepo, seekerrepo, agreementrepo);
-    const uploadIdentityUseCase = new UploadIdentityUseCase(userrepo, cloudinaryService, notificationrepo);
+    const uploadIdentityUseCase = new UploadIdentityUseCase(userrepo, storageService, notificationrepo);
     const getUserProfileUseCase = new GetUserProfileUseCase(userrepo);
     const getUserPublicProfileUseCase = new GetUserPublicProfileUseCase(
         userrepo,
@@ -233,7 +233,7 @@ export function setupAppDependencies(app: Express): SocketGateway {
     const createLifestyleUseCase = new CreateLifestyleUseCase(lifestylerepo, userrepo);
     const getLifestyleUseCase = new GetLifestyleUseCase(lifestylerepo);
 
-    const createRoomUseCase = new CreateRoomUseCase(roomrepo, userrepo, cloudinaryService);
+    const createRoomUseCase = new CreateRoomUseCase(roomrepo, userrepo, storageService);
     const getRoomsUseCase = new GetRoomsUseCase(roomrepo, userrepo, lifestylerepo, seekerrepo);
 
     const createSeekerPreferenceUseCase = new CreateSeekerPreferenceUseCase(seekerrepo, userrepo);
@@ -358,7 +358,7 @@ export function setupAppDependencies(app: Express): SocketGateway {
     const createReportUseCase = new CreateReportUseCase(
         reportrepo,
         userrepo,
-        cloudinaryService
+        storageService
     );
     const getReportsUseCase = new GetReportsUseCase(reportrepo, userrepo);
     const reportController = new ReportController(

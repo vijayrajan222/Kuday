@@ -1,7 +1,7 @@
 import type { ICreateReportUseCase } from "@application/interfaces/use-case/report/ICreateReportUseCase";
 import type { IReportRepository } from "@application/interfaces/repository/IReportRepository";
 import type { IUserRepository } from "@application/interfaces/repository/IUserRepository";
-import type { ICloudinaryService } from "@application/interfaces/services/ICloudinaryService";
+import type { IStorageService } from "@application/interfaces/services/IStorageService";
 import type { CreateReportDto } from "@application/dto/report/CreateReportDto";
 import type { ReportResponseDto } from "@application/dto/report/ReportResponseDto";
 
@@ -9,7 +9,7 @@ export class CreateReportUseCase implements ICreateReportUseCase {
     constructor(
         private readonly reportRepository: IReportRepository,
         private readonly userRepository: IUserRepository,
-        private readonly cloudinaryService: ICloudinaryService
+        private readonly storageService: IStorageService
     ) {}
 
     async execute(dto: CreateReportDto): Promise<ReportResponseDto> {
@@ -48,7 +48,7 @@ export class CreateReportUseCase implements ICreateReportUseCase {
         let finalScreenshotUrl = screenshotUrl ? screenshotUrl.trim() : undefined;
         if (screenshotBase64 && screenshotBase64.trim().length > 0) {
             try {
-                finalScreenshotUrl = await this.cloudinaryService.uploadImage(
+                finalScreenshotUrl = await this.storageService.uploadImage(
                     screenshotBase64,
                     "kuday_reports"
                 );

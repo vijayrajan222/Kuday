@@ -1,3 +1,3 @@
-export interface ICloudinaryService {
-    uploadImage(fileData: string, folder?: string): Promise<string>;
-}
+import type { IStorageService } from "./IStorageService";
+
+export type ICloudinaryService = IStorageService;

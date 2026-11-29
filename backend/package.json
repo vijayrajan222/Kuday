@@ -13,10 +13,10 @@
     "reconcile": "tsx src/scripts/reconcile_wallets.ts"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1179.0",
     "@google/genai": "^3.4.0",
     "@types/pdfkit": "^0.17.7",
     "bcrypt": "^6.0.0",
-    "cloudinary": "^2.11.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
