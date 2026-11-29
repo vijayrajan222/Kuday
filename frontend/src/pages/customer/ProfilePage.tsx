@@ -44,6 +44,9 @@ import { useInterest } from '@/hooks/useInterest';
 import { agreementService } from '@/services/agreementService';
 import { PasswordInput } from '@/components/ui/PasswordInput';
 import { PasswordStrength } from '@/components/common/PasswordStrength';
+import { roomSchema } from '@/shared/schema/room/RoomSchema';
+import { seekerPreferenceSchema } from '@/shared/schema/seeker/SeekerPreferenceSchema';
+import { changePasswordSchema } from '@/shared/schema/auth/ChangePasswordSchema';
 import { MAX_DOB, MIN_DOB, validateDob } from '../onboarding/OnboardingProfilePage';
 import { LocationCoordinatePicker, type Coordinates } from '@/components/common/LocationCoordinatePicker';
 import { HostLocationMap } from '@/components/common/HostLocationMap';
@@ -430,34 +433,37 @@ export default function ProfilePage() {
   const handleRoomUpdateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user?.id) return;
-    if (!editRoomForm.location.trim() || editRoomForm.location.trim().length < 2) {
-      toast.error("City / Location must be at least 2 characters.");
+
+    // Validate with Zod
+    const roomValidation = roomSchema.safeParse({
+      roomType: editRoomForm.roomType,
+      monthlyRent: editRoomForm.monthlyRent,
+      location: editRoomForm.location,
+      capacity: editRoomForm.capacity,
+      availabilityNotes: editRoomForm.availabilityNotes,
+      amenities: editRoomForm.amenities,
+      description: editRoomForm.description,
+      imagesBase64: editRoomForm.imagesBase64,
+    });
+    if (!roomValidation.success) {
+      toast.error(roomValidation.error.issues[0]?.message || "Invalid room listing details.");
       return;
     }
-    const rent = Number(editRoomForm.monthlyRent);
-    if (isNaN(rent) || rent < 500) {
-      toast.error("Monthly rent must be at least ₹500.");
-      return;
-    }
-    const capacity = Number(editRoomForm.capacity) || 1;
-    if (capacity < 1 || capacity > 50) {
-      toast.error("Capacity must be between 1 and 50.");
-      return;
-    }
+
     try {
       setSubmitting(true);
       await onboardingService.createRoom({
         hostId: user.id,
-        roomType: editRoomForm.roomType,
-        monthlyRent: rent,
-        location: editRoomForm.location.trim(),
+        roomType: roomValidation.data.roomType,
+        monthlyRent: roomValidation.data.monthlyRent,
+        location: roomValidation.data.location,
         coordinates: editRoomForm.coordinates || undefined,
-        capacity: capacity,
-        availabilityNotes: editRoomForm.availabilityNotes,
-        amenities: editRoomForm.amenities,
+        capacity: roomValidation.data.capacity,
+        availabilityNotes: roomValidation.data.availabilityNotes || '',
+        amenities: roomValidation.data.amenities || [],
         images: room?.images || [],
-        imagesBase64: editRoomForm.imagesBase64,
-        description: editRoomForm.description,
+        imagesBase64: roomValidation.data.imagesBase64,
+        description: roomValidation.data.description,
       });
 
       toast.success("Room listing updated successfully!");
@@ -607,23 +613,27 @@ export default function ProfilePage() {
   const handleSeekerUpdateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user?.id) return;
-    if (!editSeekerForm.preferredLocation.trim() || editSeekerForm.preferredLocation.trim().length < 2) {
-      toast.error("Preferred location must be at least 2 characters.");
+
+    // Validate with Zod
+    const seekerValidation = seekerPreferenceSchema.safeParse({
+      preferredLocation: editSeekerForm.preferredLocation,
+      maxBudget: editSeekerForm.maxBudget,
+      roomTypePreference: editSeekerForm.roomTypePreference,
+      requiredAmenities: editSeekerForm.requiredAmenities,
+    });
+    if (!seekerValidation.success) {
+      toast.error(seekerValidation.error.issues[0]?.message || "Invalid seeker search preferences.");
       return;
     }
-    const budget = Number(editSeekerForm.maxBudget);
-    if (isNaN(budget) || budget < 500) {
-      toast.error("Maximum budget must be at least ₹500.");
-      return;
-    }
+
     try {
       setSubmitting(true);
       await onboardingService.saveSeekerPreferences({
         userId: user.id,
-        preferredLocation: editSeekerForm.preferredLocation.trim(),
-        maxBudget: budget,
-        roomTypePreference: editSeekerForm.roomTypePreference,
-        requiredAmenities: editSeekerForm.requiredAmenities,
+        preferredLocation: seekerValidation.data.preferredLocation,
+        maxBudget: seekerValidation.data.maxBudget,
+        roomTypePreference: seekerValidation.data.roomTypePreference || 'any',
+        requiredAmenities: seekerValidation.data.requiredAmenities || [],
       });
 
       toast.success("Seeker search preferences updated successfully!");
@@ -666,31 +676,16 @@ export default function ProfilePage() {
 
     const { currentPassword, newPassword, confirmPassword } = changePasswordForm;
 
-    if (!newPassword) {
-      setChangePasswordError('New password is required.');
-      return;
-    }
+    // Validate with Zod
+    const passwordValidation = changePasswordSchema.safeParse({
+      currentPassword: currentPassword.trim() ? currentPassword : undefined,
+      newPassword,
+      confirmPassword,
+    });
 
-    if (newPassword.length < 8) {
-      setChangePasswordError('Password must be at least 8 characters long.');
-      return;
-    }
-
-    const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/;
-    if (!passwordRegex.test(newPassword)) {
-      setChangePasswordError(
-        'Password must contain at least 1 uppercase letter, 1 lowercase letter, 1 number, and 1 special character.'
-      );
-      return;
-    }
-
-    if (newPassword !== confirmPassword) {
-      setChangePasswordError('New password and confirm password do not match.');
-      return;
-    }
-
-    if (currentPassword && currentPassword === newPassword) {
-      setChangePasswordError('New password cannot be the same as your current password.');
+    if (!passwordValidation.success) {
+      const errMsg = passwordValidation.error.issues[0]?.message || 'Invalid password data.';
+      setChangePasswordError(errMsg);
       return;
     }
 

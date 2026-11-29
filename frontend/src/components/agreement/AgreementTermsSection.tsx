@@ -5,6 +5,7 @@ import {
   Zap,
 } from "lucide-react";
 import type { CommonTerms } from "@/types/agreement.types";
+import { commonTermsSchema } from "@/shared/schema/agreement/AgreementSchema";
 
 interface AgreementTermsSectionProps {
   terms: CommonTerms;
@@ -17,6 +18,17 @@ export function AgreementTermsSection({
   isEditable,
   onChange,
 }: AgreementTermsSectionProps) {
+  const validation = commonTermsSchema.safeParse(terms);
+  const fieldErrors: Record<string, string> = {};
+  if (!validation.success) {
+    for (const issue of validation.error.issues) {
+      const field = issue.path[0];
+      if (field && !fieldErrors[field as string]) {
+        fieldErrors[field as string] = issue.message;
+      }
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Main Terms Container */}
@@ -36,7 +48,7 @@ export function AgreementTermsSection({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Monthly Rent (₹)
+                  Monthly Rent (₹) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"
@@ -44,14 +56,24 @@ export function AgreementTermsSection({
                   value={terms.rent}
                   onChange={(e) => onChange({ ...terms, rent: Number(e.target.value) })}
                   required
-                  className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white"
+                  className={`w-full rounded-xl border p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 bg-white ${
+                    fieldErrors.rent
+                      ? "border-rose-400 focus:ring-rose-500"
+                      : "border-slate-300 focus:ring-indigo-600"
+                  }`}
                 />
-                <span className="text-[10px] text-slate-400 block mt-1">Per calendar month</span>
+                {fieldErrors.rent ? (
+                  <span className="text-[10px] text-rose-500 font-semibold block mt-1">
+                    {fieldErrors.rent}
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-slate-400 block mt-1">Per calendar month</span>
+                )}
               </div>
 
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Security Deposit (₹)
+                  Security Deposit (₹) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"
@@ -59,28 +81,48 @@ export function AgreementTermsSection({
                   value={terms.deposit}
                   onChange={(e) => onChange({ ...terms, deposit: Number(e.target.value) })}
                   required
-                  className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white"
+                  className={`w-full rounded-xl border p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 bg-white ${
+                    fieldErrors.deposit
+                      ? "border-rose-400 focus:ring-rose-500"
+                      : "border-slate-300 focus:ring-indigo-600"
+                  }`}
                 />
-                <span className="text-[10px] text-slate-400 block mt-1">Refundable security amount</span>
+                {fieldErrors.deposit ? (
+                  <span className="text-[10px] text-rose-500 font-semibold block mt-1">
+                    {fieldErrors.deposit}
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-slate-400 block mt-1">Refundable security amount</span>
+                )}
               </div>
 
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Move-in Date
+                  Move-in Date <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="date"
                   value={terms.moveInDate}
                   onChange={(e) => onChange({ ...terms, moveInDate: e.target.value })}
                   required
-                  className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white"
+                  className={`w-full rounded-xl border p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 bg-white ${
+                    fieldErrors.moveInDate
+                      ? "border-rose-400 focus:ring-rose-500"
+                      : "border-slate-300 focus:ring-indigo-600"
+                  }`}
                 />
-                <span className="text-[10px] text-slate-400 block mt-1">Commencement of tenancy</span>
+                {fieldErrors.moveInDate ? (
+                  <span className="text-[10px] text-rose-500 font-semibold block mt-1">
+                    {fieldErrors.moveInDate}
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-slate-400 block mt-1">Commencement of tenancy</span>
+                )}
               </div>
 
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Duration (Months)
+                  Duration (Months) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"
@@ -89,14 +131,24 @@ export function AgreementTermsSection({
                   value={terms.durationMonths}
                   onChange={(e) => onChange({ ...terms, durationMonths: Number(e.target.value) })}
                   required
-                  className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white"
+                  className={`w-full rounded-xl border p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 bg-white ${
+                    fieldErrors.durationMonths
+                      ? "border-rose-400 focus:ring-rose-500"
+                      : "border-slate-300 focus:ring-indigo-600"
+                  }`}
                 />
-                <span className="text-[10px] text-slate-400 block mt-1">Total lease duration</span>
+                {fieldErrors.durationMonths ? (
+                  <span className="text-[10px] text-rose-500 font-semibold block mt-1">
+                    {fieldErrors.durationMonths}
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-slate-400 block mt-1">Total lease duration</span>
+                )}
               </div>
 
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Notice Period (Days)
+                  Notice Period (Days) <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"
@@ -105,14 +157,24 @@ export function AgreementTermsSection({
                   value={terms.noticePeriodDays}
                   onChange={(e) => onChange({ ...terms, noticePeriodDays: Number(e.target.value) })}
                   required
-                  className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white"
+                  className={`w-full rounded-xl border p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 bg-white ${
+                    fieldErrors.noticePeriodDays
+                      ? "border-rose-400 focus:ring-rose-500"
+                      : "border-slate-300 focus:ring-indigo-600"
+                  }`}
                 />
-                <span className="text-[10px] text-slate-400 block mt-1">Notice before vacating</span>
+                {fieldErrors.noticePeriodDays ? (
+                  <span className="text-[10px] text-rose-500 font-semibold block mt-1">
+                    {fieldErrors.noticePeriodDays}
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-slate-400 block mt-1">Notice before vacating</span>
+                )}
               </div>
 
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
-                  Payment Due Day
+                  Payment Due Day <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="number"
@@ -121,23 +183,42 @@ export function AgreementTermsSection({
                   value={terms.paymentDueDay}
                   onChange={(e) => onChange({ ...terms, paymentDueDay: Number(e.target.value) })}
                   required
-                  className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white"
+                  className={`w-full rounded-xl border p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 bg-white ${
+                    fieldErrors.paymentDueDay
+                      ? "border-rose-400 focus:ring-rose-500"
+                      : "border-slate-300 focus:ring-indigo-600"
+                  }`}
                 />
-                <span className="text-[10px] text-slate-400 block mt-1">Day of month rent is due</span>
+                {fieldErrors.paymentDueDay ? (
+                  <span className="text-[10px] text-rose-500 font-semibold block mt-1">
+                    {fieldErrors.paymentDueDay}
+                  </span>
+                ) : (
+                  <span className="text-[10px] text-slate-400 block mt-1">Day of month rent is due</span>
+                )}
               </div>
             </div>
 
             <div>
               <label className="text-xs font-bold text-slate-700 block mb-1">
-                Utilities Split Arrangement
+                Utilities Split Arrangement <span className="text-rose-500">*</span>
               </label>
               <textarea
                 rows={2}
                 value={terms.utilities}
                 onChange={(e) => onChange({ ...terms, utilities: e.target.value })}
                 required
-                className="w-full rounded-xl border border-slate-300 p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-600 bg-white"
+                className={`w-full rounded-xl border p-2.5 text-xs text-slate-900 focus:outline-none focus:ring-2 bg-white ${
+                  fieldErrors.utilities
+                    ? "border-rose-400 focus:ring-rose-500"
+                    : "border-slate-300 focus:ring-indigo-600"
+                }`}
               />
+              {fieldErrors.utilities ? (
+                <span className="text-[10px] text-rose-500 font-semibold block mt-1">
+                  {fieldErrors.utilities}
+                </span>
+              ) : null}
             </div>
           </div>
         ) : (

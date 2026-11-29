@@ -15,6 +15,7 @@ import { Label } from '@/components/ui/label';
 import { toast } from '@/hooks/useToast';
 import { reportService } from '@/services/reportService';
 import { getErrorMessage } from '@/utils/errorHandler';
+import { reportUserSchema } from '@/shared/schema/report/ReportSchema';
 import type { ReportReason } from '@/types/report.types';
 
 interface ReportUserModalProps {
@@ -153,18 +154,27 @@ export function ReportUserModal({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!message || message.trim().length < 3) {
-      toast.error('Please provide a message or reason for reporting (at least 3 characters).');
+
+    // Validate with Zod
+    const reportValidation = reportUserSchema.safeParse({
+      reportedUserId,
+      reason,
+      message,
+      screenshotBase64: screenshotPreview || undefined,
+    });
+
+    if (!reportValidation.success) {
+      toast.error(reportValidation.error.issues[0]?.message || 'Please provide an explanation for reporting.');
       return;
     }
 
     try {
       setSubmitting(true);
       await reportService.submitReport({
-        reportedUserId,
-        reason,
-        message: message.trim(),
-        screenshotBase64: screenshotPreview || undefined,
+        reportedUserId: reportValidation.data.reportedUserId,
+        reason: reportValidation.data.reason,
+        message: reportValidation.data.message,
+        screenshotBase64: reportValidation.data.screenshotBase64,
       });
 
       toast.success(

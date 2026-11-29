@@ -20,6 +20,7 @@ import { offerService } from '@/services/offerService';
 import type { Offer, CreateOfferPayload, OfferApplicableTo } from '@/types/offer.types';
 import { toast } from '@/hooks/useToast';
 import { getErrorMessage } from '@/utils/errorHandler';
+import { offerSchema } from '@/shared/schema/offer/OfferSchema';
 
 export default function AdminOffersPage() {
   const [offers, setOffers] = useState<Offer[]>([]);
@@ -91,25 +92,33 @@ export default function AdminOffersPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formName.trim()) {
-      toast.error('Offer name is required.');
-      return;
-    }
-    if (formDiscount < 1 || formDiscount > 100) {
-      toast.error('Discount percentage must be between 1% and 100%.');
+
+    // Validate with Zod
+    const offerValidation = offerSchema.safeParse({
+      name: formName,
+      description: formDescription,
+      discountPercentage: formDiscount,
+      applicableTo: formApplicableTo,
+      isActive: formIsActive,
+      startDate: formStartDate ? new Date(formStartDate).toISOString() : undefined,
+      endDate: formEndDate ? new Date(formEndDate).toISOString() : undefined,
+    });
+
+    if (!offerValidation.success) {
+      toast.error(offerValidation.error.issues[0]?.message || 'Please check offer form details.');
       return;
     }
 
     try {
       setSubmitting(true);
       const payload: CreateOfferPayload = {
-        name: formName.trim(),
-        description: formDescription.trim(),
-        discountPercentage: Number(formDiscount),
-        applicableTo: formApplicableTo,
-        isActive: formIsActive,
-        startDate: formStartDate ? new Date(formStartDate).toISOString() : undefined,
-        endDate: formEndDate ? new Date(formEndDate).toISOString() : undefined,
+        name: offerValidation.data.name,
+        description: offerValidation.data.description || '',
+        discountPercentage: offerValidation.data.discountPercentage,
+        applicableTo: offerValidation.data.applicableTo,
+        isActive: offerValidation.data.isActive,
+        startDate: offerValidation.data.startDate,
+        endDate: offerValidation.data.endDate,
       };
 
       if (editingOffer) {

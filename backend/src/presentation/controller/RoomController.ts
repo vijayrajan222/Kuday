@@ -1,7 +1,9 @@
 import type { Request, Response } from "express";
+import { ZodError } from "zod";
 import type { ICreateRoomUseCase } from "@application/interfaces/use-case/room/ICreateRoomUseCase";
 import type { IGetRoomsUseCase } from "@application/interfaces/use-case/room/IGetRoomsUseCase";
 import type { IRoomController } from "@presentation/interface/IRoomController";
+import { createRoomSchema } from "@presentation/utils/validators/zod/RoomSchema";
 import { ApiResponse } from "@presentation/utils/ApiResponse";
 import { HttpStatusCodes } from "@presentation/utils/HttpStatusCodes";
 
@@ -13,11 +15,18 @@ export class RoomController implements IRoomController {
 
     async createRoom(req: Request, res: Response): Promise<void> {
         try {
-            const room = await this.createRoomUseCase.execute(req.body);
+            const validated = createRoomSchema.parse(req.body);
+            const room = await this.createRoomUseCase.execute(validated);
             res.status(HttpStatusCodes.CREATED).json(
                 ApiResponse.success(room, "Room created successfully")
             );
         } catch (error: unknown) {
+            if (error instanceof ZodError) {
+                res.status(HttpStatusCodes.BAD_REQUEST).json(
+                    ApiResponse.error(error.issues[0]?.message ?? "Invalid room data")
+                );
+                return;
+            }
             res.status(HttpStatusCodes.BAD_REQUEST).json(
                 ApiResponse.error(error instanceof Error ? error.message : "Failed to create room")
             );

@@ -2,22 +2,22 @@ import type { OfferApplicableTo, OfferEntity } from "@domain/entities/OfferEntit
 
 export interface CreateOfferDto {
     name: string;
-    description?: string;
+    description?: string | undefined;
     discountPercentage: number;
-    applicableTo?: OfferApplicableTo;
-    isActive?: boolean;
-    startDate?: string;
-    endDate?: string;
+    applicableTo?: OfferApplicableTo | undefined;
+    isActive?: boolean | undefined;
+    startDate?: string | undefined;
+    endDate?: string | undefined;
 }
 
 export interface UpdateOfferDto {
-    name?: string;
-    description?: string;
-    discountPercentage?: number;
-    applicableTo?: OfferApplicableTo;
-    isActive?: boolean;
-    startDate?: string;
-    endDate?: string;
+    name?: string | undefined;
+    description?: string | undefined;
+    discountPercentage?: number | undefined;
+    applicableTo?: OfferApplicableTo | undefined;
+    isActive?: boolean | undefined;
+    startDate?: string | undefined;
+    endDate?: string | undefined;
 }
 
 export type OfferResponseDto = OfferEntity;

@@ -75,6 +75,9 @@ export class CreateRoomUseCase implements ICreateRoomUseCase {
 
             const updatedRoom = await this.roomRepository.update(existingRoom.id, {
                 ...roomDetails,
+                availabilityNotes: roomDetails.availabilityNotes ?? "",
+                amenities: roomDetails.amenities ?? [],
+                description: roomDetails.description ?? "",
                 capacity: newCapacity,
                 availableSlots: newAvailableSlots,
                 isActive: isNowActive,
@@ -88,6 +91,9 @@ export class CreateRoomUseCase implements ICreateRoomUseCase {
         const newRoom = await this.roomRepository.create({
             hostId,
             ...roomDetails,
+            availabilityNotes: roomDetails.availabilityNotes ?? "",
+            amenities: roomDetails.amenities ?? [],
+            description: roomDetails.description ?? "",
             capacity: newCapacity,
             availableSlots: newAvailableSlots,
             isActive: newAvailableSlots > 0,

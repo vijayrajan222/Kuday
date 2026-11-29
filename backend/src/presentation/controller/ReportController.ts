@@ -1,7 +1,9 @@
 import type { Request, Response, NextFunction } from "express";
+import { ZodError } from "zod";
 import type { IReportController } from "@presentation/interface/IReportController";
 import type { ICreateReportUseCase } from "@application/interfaces/use-case/report/ICreateReportUseCase";
 import type { IGetReportsUseCase } from "@application/interfaces/use-case/report/IGetReportsUseCase";
+import { createReportSchema } from "@presentation/utils/validators/zod/ReportSchema";
 import { HttpStatusCodes } from "@presentation/utils/HttpStatusCodes";
 import { ApiResponse } from "@presentation/utils/ApiResponse";
 
@@ -14,15 +16,15 @@ export class ReportController implements IReportController {
     createReport = async (req: Request, res: Response, next: NextFunction): Promise<void> => {
         try {
             const reporterId = (req as any).user?.id || req.body.reporterId;
-            const { reportedUserId, reason, message, screenshotBase64, screenshotUrl } = req.body;
+            const validated = createReportSchema.parse(req.body);
 
             const report = await this.createReportUseCase.execute({
                 reporterId,
-                reportedUserId,
-                reason,
-                message,
-                screenshotBase64,
-                screenshotUrl,
+                reportedUserId: validated.reportedUserId,
+                reason: validated.reason,
+                message: validated.message,
+                screenshotBase64: validated.screenshotBase64,
+                screenshotUrl: validated.screenshotUrl,
             });
 
             res.status(HttpStatusCodes.CREATED).json(
@@ -32,6 +34,12 @@ export class ReportController implements IReportController {
                 )
             );
         } catch (error) {
+            if (error instanceof ZodError) {
+                res.status(HttpStatusCodes.BAD_REQUEST).json(
+                    ApiResponse.error(error.issues[0]?.message ?? "Invalid report data", HttpStatusCodes.BAD_REQUEST)
+                );
+                return;
+            }
             next(error);
         }
     };

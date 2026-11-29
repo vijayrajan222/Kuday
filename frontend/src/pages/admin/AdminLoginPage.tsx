@@ -8,6 +8,7 @@ import { Label } from '@/components/ui/label';
 import { toast } from '@/hooks/useToast';
 import { getErrorMessage } from '@/utils/errorHandler';
 import { ROUTES } from '@/constants/routes';
+import { loginUserSchema } from '@/shared/schema/auth/LoginUserSchema';
 
 export default function AdminLoginPage() {
   const { loginAdmin } = useAdminAuth();
@@ -21,14 +22,17 @@ export default function AdminLoginPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg('');
-    if (!email || !password) {
-      setErrorMsg('Please enter both username/email and password.');
+
+    const validation = loginUserSchema.safeParse({ email, password });
+    if (!validation.success) {
+      const msg = validation.error.issues[0]?.message || 'Please enter valid email and password.';
+      setErrorMsg(msg);
       return;
     }
 
     try {
       setLoading(true);
-      await loginAdmin(email, password);
+      await loginAdmin(validation.data.email, validation.data.password);
       toast.success('Admin authentication successful! Welcome to Kuday Admin.');
       navigate(ROUTES.ADMIN_DASHBOARD);
     } catch (err) {

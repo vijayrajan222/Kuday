@@ -28,6 +28,7 @@ import { AgreementPaymentSection } from "@/components/agreement/AgreementPayment
 import { AgreementDownloadSection } from "@/components/agreement/AgreementDownloadSection";
 import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/useToast";
+import { commonTermsSchema } from "@/shared/schema/agreement/AgreementSchema";
 import { getErrorMessage } from "@/utils/errorHandler";
 import { ROUTES } from "@/constants/routes";
 
@@ -243,6 +244,14 @@ export default function AgreementPage() {
   // Handler: Submit Proposal
   const handleSubmitProposal = async () => {
     if (!agreement || !draftTerms) return;
+
+    // Frontend Zod validation
+    const validation = commonTermsSchema.safeParse(draftTerms);
+    if (!validation.success) {
+      toast.error(`Please correct agreement terms: ${validation.error.issues[0]?.message}`);
+      return;
+    }
+
     try {
       setActionLoading(true);
       const updated = await agreementService.submitProposal(agreement.id, {

@@ -1,0 +1,1 @@
+import{o as e,s as t}from"./schemas-CQeZCDoa.js";var n=e({email:t().trim().toLowerCase().min(1,`Email is required`).email(`Enter a valid email address`),password:t().min(1,`Password is required`)});export{n as t};

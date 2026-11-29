@@ -17,6 +17,7 @@ import {
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from '@/hooks/useToast';
 import { ROUTES } from '@/constants/routes';
+import { walletTopUpSchema } from '@/shared/schema/wallet/WalletSchema';
 import { paymentService, loadRazorpayScript } from '@/services/paymentService';
 import type { WalletResponse, WalletTransaction } from '@/types/payment.types';
 
@@ -84,15 +85,14 @@ export default function WalletPage() {
       return;
     }
 
-    const amountRupees = parseInt(customAmount, 10);
-    if (isNaN(amountRupees) || amountRupees < 10) {
-      toast.error('Minimum top-up amount is ₹10.');
+    // Validate with Zod
+    const validation = walletTopUpSchema.safeParse({ amount: customAmount });
+    if (!validation.success) {
+      toast.error(validation.error.issues[0]?.message || 'Please enter a valid top-up amount.');
       return;
     }
-    if (amountRupees > 50000) {
-      toast.error('Maximum top-up amount is ₹50,000 per transaction.');
-      return;
-    }
+
+    const amountRupees = validation.data.amount;
 
     try {
       setIsProcessingTopUp(true);

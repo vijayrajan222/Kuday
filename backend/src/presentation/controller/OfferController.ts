@@ -1,10 +1,12 @@
 import type { Request, Response } from "express";
+import { ZodError } from "zod";
 import type { CreateOfferUseCase } from "@application/use-case/offer/CreateOfferUseCase";
 import type { GetOffersUseCase } from "@application/use-case/offer/GetOffersUseCase";
 import type { GetActiveOffersUseCase } from "@application/use-case/offer/GetActiveOffersUseCase";
 import type { UpdateOfferUseCase } from "@application/use-case/offer/UpdateOfferUseCase";
 import type { ToggleOfferStatusUseCase } from "@application/use-case/offer/ToggleOfferStatusUseCase";
 import type { DeleteOfferUseCase } from "@application/use-case/offer/DeleteOfferUseCase";
+import { createOfferSchema, updateOfferSchema } from "@presentation/utils/validators/zod/OfferSchema";
 import { ApiResponse } from "@presentation/utils/ApiResponse";
 import { HttpStatusCodes } from "@presentation/utils/HttpStatusCodes";
 
@@ -20,11 +22,26 @@ export class OfferController {
 
     async createOffer(req: Request, res: Response): Promise<void> {
         try {
-            const offer = await this.createOfferUseCase.execute(req.body);
+            const validated = createOfferSchema.parse(req.body);
+            const offer = await this.createOfferUseCase.execute({
+                name: validated.name,
+                description: validated.description,
+                discountPercentage: validated.discountPercentage,
+                applicableTo: validated.applicableTo,
+                isActive: validated.isActive,
+                startDate: validated.startDate,
+                endDate: validated.endDate,
+            });
             res.status(HttpStatusCodes.CREATED).json(
                 ApiResponse.success(offer, "Offer created successfully")
             );
         } catch (err: unknown) {
+            if (err instanceof ZodError) {
+                res.status(HttpStatusCodes.BAD_REQUEST).json(
+                    ApiResponse.error(err.issues[0]?.message ?? "Invalid offer data", HttpStatusCodes.BAD_REQUEST)
+                );
+                return;
+            }
             const msg = err instanceof Error ? err.message : "Failed to create offer.";
             res.status(HttpStatusCodes.BAD_REQUEST).json(
                 ApiResponse.error(msg, HttpStatusCodes.BAD_REQUEST)
@@ -67,11 +84,26 @@ export class OfferController {
                 res.status(HttpStatusCodes.BAD_REQUEST).json(ApiResponse.error("Offer ID is required"));
                 return;
             }
-            const updated = await this.updateOfferUseCase.execute(offerId, req.body);
+            const validated = updateOfferSchema.parse(req.body);
+            const updated = await this.updateOfferUseCase.execute(offerId, {
+                name: validated.name,
+                description: validated.description,
+                discountPercentage: validated.discountPercentage,
+                applicableTo: validated.applicableTo,
+                isActive: validated.isActive,
+                startDate: validated.startDate,
+                endDate: validated.endDate,
+            });
             res.status(HttpStatusCodes.OK).json(
                 ApiResponse.success(updated, "Offer updated successfully")
             );
         } catch (err: unknown) {
+            if (err instanceof ZodError) {
+                res.status(HttpStatusCodes.BAD_REQUEST).json(
+                    ApiResponse.error(err.issues[0]?.message ?? "Invalid offer data", HttpStatusCodes.BAD_REQUEST)
+                );
+                return;
+            }
             const msg = err instanceof Error ? err.message : "Failed to update offer.";
             res.status(HttpStatusCodes.BAD_REQUEST).json(
                 ApiResponse.error(msg, HttpStatusCodes.BAD_REQUEST)

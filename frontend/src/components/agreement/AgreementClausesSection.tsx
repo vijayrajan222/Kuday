@@ -17,6 +17,10 @@ import { Button } from "@/components/ui/button";
 import { toast } from "@/hooks/useToast";
 import { getErrorMessage } from "@/utils/errorHandler";
 import { agreementService } from "@/services/agreementService";
+import {
+  draftClauseSchema,
+  customClauseItemSchema,
+} from "@/shared/schema/agreement/AgreementSchema";
 
 interface AgreementClausesSectionProps {
   clauses: CustomClause[];
@@ -51,8 +55,9 @@ export function AgreementClausesSection({
 
   // Handler: Draft clause with AI
   const handleDraftWithAi = async () => {
-    if (!userNeed.trim()) {
-      toast.error("Please describe your clause requirement first.");
+    const parsedPrompt = draftClauseSchema.safeParse({ userNeed: userNeed.trim() });
+    if (!parsedPrompt.success) {
+      toast.error(parsedPrompt.error.issues[0]?.message || "Please describe your clause requirement (at least 3 characters).");
       return;
     }
 
@@ -79,8 +84,13 @@ export function AgreementClausesSection({
   // Handler: Add confirmed clause to the proposal
   const handleAddClauseToProposal = () => {
     const textToAdd = editedClauseText.trim();
-    if (!textToAdd) {
-      toast.error("Clause text cannot be empty.");
+    const parsedClause = customClauseItemSchema.safeParse({
+      proposedBy: currentUserId,
+      finalText: textToAdd,
+      originalText: userNeed.trim() || textToAdd,
+    });
+    if (!parsedClause.success) {
+      toast.error(parsedClause.error.issues[0]?.message || "Clause text must be at least 3 characters.");
       return;
     }
 

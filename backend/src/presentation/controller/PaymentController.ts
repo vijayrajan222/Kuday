@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import { ZodError } from "zod";
 import type { AuthenticatedRequest } from "@presentation/middleware/AuthMiddleware";
 import type { IPaymentController } from "@presentation/interface/IPaymentController";
 import type { ICreateOrderUseCase } from "@application/interfaces/use-case/payment/ICreateOrderUseCase";
@@ -12,6 +13,7 @@ import type { IRetryRefundUseCase } from "@application/interfaces/use-case/subsc
 import type { IGetActiveSubscriptionUseCase } from "@application/interfaces/use-case/subscription/IGetActiveSubscriptionUseCase";
 import type { IGetWalletUseCase } from "@application/interfaces/use-case/wallet/IGetWalletUseCase";
 import type { IRazorpayService } from "@application/interfaces/services/IRazorpayService";
+import { createTopUpOrderSchema } from "@presentation/utils/validators/zod/WalletSchema";
 import { HttpStatusCodes } from "@presentation/utils/HttpStatusCodes";
 import { ApiResponse } from "@presentation/utils/ApiResponse";
 
@@ -374,14 +376,10 @@ export class PaymentController implements IPaymentController {
                 return;
             }
 
-            const { amountPaise, amount, idempotencyKey } = req.body as {
-                amountPaise?: number;
-                amount?: number;
-                idempotencyKey?: string;
-            };
+            const validated = createTopUpOrderSchema.parse(req.body);
 
             // Accept either integer paise or rupee amount
-            const resolvedPaise = amountPaise ?? (amount ? Math.round(Number(amount) * 100) : 0);
+            const resolvedPaise = validated.amountPaise ?? (validated.amount ? Math.round(Number(validated.amount) * 100) : 0);
 
             if (!resolvedPaise || resolvedPaise < 1000) {
                 res.status(HttpStatusCodes.BAD_REQUEST).json(
@@ -400,13 +398,19 @@ export class PaymentController implements IPaymentController {
             const result = await this.createTopUpOrderUseCase.execute({
                 userId,
                 amountPaise: resolvedPaise,
-                idempotencyKey,
+                idempotencyKey: validated.idempotencyKey,
             });
 
             res.status(HttpStatusCodes.CREATED).json(
                 ApiResponse.success(result, "Wallet top-up order created successfully")
             );
         } catch (error) {
+            if (error instanceof ZodError) {
+                res.status(HttpStatusCodes.BAD_REQUEST).json(
+                    ApiResponse.error(error.issues[0]?.message ?? "Invalid top-up request", HttpStatusCodes.BAD_REQUEST)
+                );
+                return;
+            }
             next(error);
         }
     };

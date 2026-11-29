@@ -19,6 +19,7 @@ import { ROUTES } from '@/constants/routes';
 import { visitService } from '@/services/visitService';
 import { onboardingService } from '@/services/onboardingService';
 import { toast } from '@/hooks/useToast';
+import { createVisitSchema } from '@/shared/schema/visit/VisitSchema';
 import type { TimeSlot, Visit } from '@/types/visit.types';
 
 const DAYS_OF_WEEK = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
@@ -269,7 +270,8 @@ export default function ScheduleVisitPage() {
         }
       }
 
-      await visitService.createVisit({
+      // Validate with Zod
+      const visitValidation = createVisitSchema.safeParse({
         connectionId,
         seekerId: user.id,
         hostId: targetHostId,
@@ -277,7 +279,24 @@ export default function ScheduleVisitPage() {
         date: selectedDate,
         timeSlot: selectedSlot,
         slotTime,
-        message: message.trim(),
+        message: message.trim() || undefined,
+      });
+
+      if (!visitValidation.success) {
+        toast.error(visitValidation.error.issues[0]?.message || 'Please check your visit request details.');
+        setIsSubmitting(false);
+        return;
+      }
+
+      await visitService.createVisit({
+        connectionId: visitValidation.data.connectionId,
+        seekerId: visitValidation.data.seekerId,
+        hostId: visitValidation.data.hostId,
+        roomId: visitValidation.data.roomId,
+        date: visitValidation.data.date,
+        timeSlot: visitValidation.data.timeSlot,
+        slotTime: visitValidation.data.slotTime,
+        message: visitValidation.data.message || '',
       });
 
       toast.success('Visit request sent to the host!');

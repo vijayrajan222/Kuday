@@ -1,18 +1,18 @@
 export interface CreateRoomDto {
     hostId: string;
-    title?: string;
+    title?: string | undefined;
     roomType: string;
     monthlyRent: number;
     location: string;
     coordinates?: {
         lat: number;
         lng: number;
-    };
+    } | undefined;
     capacity: number;
-    availableSlots?: number;
-    availabilityNotes: string;
-    amenities: string[];
-    imagesBase64?: string[]; // Raw base64 images to be uploaded to Cloudinary
-    images?: string[]; // Already uploaded image URLs
-    description?: string;
+    availableSlots?: number | undefined;
+    availabilityNotes?: string | undefined;
+    amenities?: string[] | undefined;
+    imagesBase64?: string[] | undefined;
+    images?: string[] | undefined;
+    description?: string | undefined;
 }

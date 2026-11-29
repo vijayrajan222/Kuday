@@ -18,7 +18,13 @@ export class CreateSeekerPreferenceUseCase implements ICreateSeekerPreferenceUse
             throw new Error("Maximum budget must be a positive number greater than 0");
         }
 
-        const preference = await this.seekerRepository.save(dto);
+        const preference = await this.seekerRepository.save({
+            userId: dto.userId,
+            preferredLocation: dto.preferredLocation.trim(),
+            maxBudget: dto.maxBudget,
+            roomTypePreference: dto.roomTypePreference || "any",
+            requiredAmenities: dto.requiredAmenities || [],
+        });
 
         // Mark user as onboarded with seeker role
         await this.userRepository.updateProfile(dto.userId, {

@@ -10,6 +10,8 @@ import { onboardingService } from '@/services/onboardingService';
 import { ROUTES } from '@/constants/routes';
 import { toast } from '@/hooks/useToast';
 import { getErrorMessage } from '@/utils/errorHandler';
+import { roomSchema } from '@/shared/schema/room/RoomSchema';
+import { seekerPreferenceSchema } from '@/shared/schema/seeker/SeekerPreferenceSchema';
 import { LocationCoordinatePicker, type Coordinates } from '@/components/common/LocationCoordinatePicker';
 import {
   Calendar,
@@ -353,34 +355,37 @@ export default function OnboardingProfilePage() {
   const handleHostFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user?.id) return;
-    if (!roomData.location || roomData.location.trim().length < 2) {
-      setError("Please provide a valid city / location (at least 2 characters).");
+
+    // Validate with Zod
+    const roomValidation = roomSchema.safeParse({
+      roomType: roomData.roomType,
+      monthlyRent: roomData.monthlyRent,
+      location: roomData.location,
+      capacity: roomData.capacity,
+      availabilityNotes: roomData.availabilityNotes,
+      description: roomData.description,
+      amenities: roomData.amenities,
+      imagesBase64: roomData.imagesBase64,
+    });
+    if (!roomValidation.success) {
+      setError(roomValidation.error.issues[0]?.message || "Invalid room listing details.");
       return;
     }
-    const rentNum = Number(roomData.monthlyRent);
-    if (!roomData.monthlyRent || isNaN(rentNum) || rentNum < 500) {
-      setError("Please enter a valid monthly rent (minimum ₹500).");
-      return;
-    }
-    const capNum = Number(roomData.capacity);
-    if (isNaN(capNum) || capNum < 1 || capNum > 50) {
-      setError("Vacant capacity must be between 1 and 50 persons.");
-      return;
-    }
+
     try {
       setLoading(true);
       setError(null);
       await onboardingService.createRoom({
         hostId: user.id,
-        roomType: roomData.roomType,
-        monthlyRent: rentNum,
-        location: roomData.location.trim(),
+        roomType: roomValidation.data.roomType,
+        monthlyRent: roomValidation.data.monthlyRent,
+        location: roomValidation.data.location,
         coordinates: roomData.coordinates || undefined,
-        capacity: capNum || 1,
-        availabilityNotes: roomData.availabilityNotes,
-        amenities: roomData.amenities,
-        imagesBase64: roomData.imagesBase64,
-        description: roomData.description,
+        capacity: roomValidation.data.capacity,
+        availabilityNotes: roomValidation.data.availabilityNotes || '',
+        amenities: roomValidation.data.amenities || [],
+        imagesBase64: roomValidation.data.imagesBase64,
+        description: roomValidation.data.description,
       });
 
       // Update Auth context to isOnboarded = true
@@ -402,24 +407,28 @@ export default function OnboardingProfilePage() {
   const handleSeekerFinalSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user?.id) return;
-    if (!seekerData.preferredLocation || seekerData.preferredLocation.trim().length < 2) {
-      setError("Please provide a valid preferred city / location (at least 2 characters).");
+
+    // Validate with Zod
+    const seekerValidation = seekerPreferenceSchema.safeParse({
+      preferredLocation: seekerData.preferredLocation,
+      maxBudget: seekerData.maxBudget,
+      roomTypePreference: seekerData.roomTypePreference,
+      requiredAmenities: seekerData.requiredAmenities,
+    });
+    if (!seekerValidation.success) {
+      setError(seekerValidation.error.issues[0]?.message || "Invalid seeker preference details.");
       return;
     }
-    const budgetNum = Number(seekerData.maxBudget);
-    if (!seekerData.maxBudget || isNaN(budgetNum) || budgetNum < 500) {
-      setError("Please enter a valid maximum monthly budget (minimum ₹500).");
-      return;
-    }
+
     try {
       setLoading(true);
       setError(null);
       await onboardingService.saveSeekerPreferences({
         userId: user.id,
-        preferredLocation: seekerData.preferredLocation.trim(),
-        maxBudget: budgetNum,
-        roomTypePreference: seekerData.roomTypePreference,
-        requiredAmenities: seekerData.requiredAmenities,
+        preferredLocation: seekerValidation.data.preferredLocation,
+        maxBudget: seekerValidation.data.maxBudget,
+        roomTypePreference: seekerValidation.data.roomTypePreference || 'any',
+        requiredAmenities: seekerValidation.data.requiredAmenities || [],
       });
 
       // Update Auth context to isOnboarded = true
