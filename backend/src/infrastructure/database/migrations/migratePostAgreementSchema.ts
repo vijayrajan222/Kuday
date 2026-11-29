@@ -9,19 +9,18 @@ import { AgreementModel } from "../model/AgreementModel.js";
  * 2. Backfills startDate and endDate for completed agreements missing them.
  * Note: User role remains unchanged ("none" state preserved, no user updates).
  */
-export async function runMigration(): Promise<void> {
-    console.log("Starting post-agreement schema migration...");
-    await connectMongo();
+export async function runMigration(disconnect = false): Promise<void> {
+    console.log("Checking post-agreement schema migration...");
 
     // 1. Migrate Rooms: set availableSlots from capacity where missing
     const roomsToUpdate = await RoomModel.countDocuments({
-        availableSlots: { $exists: false },
+        $or: [{ availableSlots: { $exists: false } }, { availableSlots: null }],
     });
-    console.log(`Found ${roomsToUpdate} rooms missing availableSlots.`);
 
     if (roomsToUpdate > 0) {
+        console.log(`Found ${roomsToUpdate} rooms missing availableSlots. Backfilling...`);
         const roomResult = await RoomModel.updateMany(
-            { availableSlots: { $exists: false } },
+            { $or: [{ availableSlots: { $exists: false } }, { availableSlots: null }] },
             [{ $set: { availableSlots: { $ifNull: ["$capacity", 1] } } }]
         );
         console.log(`Migrated ${roomResult.modifiedCount} rooms.`);
@@ -57,13 +56,15 @@ export async function runMigration(): Promise<void> {
     }
     console.log(`Migrated ${agreementUpdatedCount} completed agreements.`);
 
-    console.log("Migration completed successfully.");
-    await mongoose.disconnect();
+    console.log("Migration check completed successfully.");
+    if (disconnect) {
+        await mongoose.disconnect();
+    }
 }
 
 // Allow direct execution if run via node/tsx
 if (process.argv[1] && process.argv[1].includes("migratePostAgreementSchema")) {
-    runMigration()
+    runMigration(true)
         .then(() => process.exit(0))
         .catch((err) => {
             console.error("Migration failed:", err);

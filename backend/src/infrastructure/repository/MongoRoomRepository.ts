@@ -63,6 +63,12 @@ export class MongoRoomRepository implements IRoomRepository {
     }
 
     async decrementAvailableSlots(roomId: string): Promise<RoomEntity | null> {
+        // Defensive backfill if availableSlots is undefined or null on this room
+        await RoomModel.updateOne(
+            { _id: roomId, $or: [{ availableSlots: { $exists: false } }, { availableSlots: null }] },
+            [{ $set: { availableSlots: { $ifNull: ["$capacity", 1] } } }]
+        ).exec();
+
         const doc = await RoomModel.findOneAndUpdate(
             { _id: roomId, availableSlots: { $gt: 0 } },
             { $inc: { availableSlots: -1 } },
@@ -81,10 +87,16 @@ export class MongoRoomRepository implements IRoomRepository {
     }
 
     async incrementAvailableSlots(roomId: string): Promise<RoomEntity | null> {
+        // Defensive backfill if availableSlots is undefined or null on this room
+        await RoomModel.updateOne(
+            { _id: roomId, $or: [{ availableSlots: { $exists: false } }, { availableSlots: null }] },
+            [{ $set: { availableSlots: 0 } }]
+        ).exec();
+
         const doc = await RoomModel.findOneAndUpdate(
             {
                 _id: roomId,
-                $expr: { $lt: ["$availableSlots", "$capacity"] },
+                $expr: { $lt: [{ $ifNull: ["$availableSlots", 0] }, { $ifNull: ["$capacity", 1] }] },
             },
             { $inc: { availableSlots: 1 } },
             { new: true }
