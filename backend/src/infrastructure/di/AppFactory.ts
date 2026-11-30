@@ -128,6 +128,8 @@ import { MockAgreementPaymentService } from "@infrastructure/services/MockAgreem
 import { RazorpayAgreementPaymentService } from "@infrastructure/services/RazorpayAgreementPaymentService";
 import { PdfGeneratorService } from "@infrastructure/services/PdfGeneratorService";
 import { GeminiClauseDrafterService } from "@infrastructure/services/GeminiClauseDrafterService";
+import { GeminiVibeCheckService } from "@infrastructure/services/GeminiVibeCheckService";
+import { GetVibeCheckUseCase } from "@application/use-case/ai/GetVibeCheckUseCase";
 
 // Socket Service & Call
 import { SocketService } from "@infrastructure/socket/SocketService";
@@ -327,13 +329,22 @@ export function setupAppDependencies(app: Express): SocketGateway {
         refreshTokenUseCase
     );
 
+    const vibeCheckService = new GeminiVibeCheckService();
+    const getVibeCheckUseCase = new GetVibeCheckUseCase(
+        userrepo,
+        lifestylerepo,
+        seekerrepo,
+        vibeCheckService
+    );
+
     const userController = new UserController(
         updateProfileUseCase,
         uploadIdentityUseCase,
         updateRoleUseCase,
         getUserProfileUseCase,
         changePasswordUseCase,
-        getUserPublicProfileUseCase
+        getUserPublicProfileUseCase,
+        getVibeCheckUseCase
     );
 
     const lifestyleController = new LifestyleController(
@@ -615,7 +626,7 @@ export function setupAppDependencies(app: Express): SocketGateway {
 
     // 5. Routers & Route Mounting
     app.use("/auth", createAuthRouter(authController));
-    app.use("/users", createUserRouter(userController)); 
+    app.use("/users", createUserRouter(userController, authMiddleware)); 
     app.use("/lifestyles", createLifestyleRouter(lifestyleController));
     app.use("/rooms", createRoomRouter(roomController));
     app.use("/seeker-preferences", createSeekerPreferenceRouter(seekerController));

@@ -20,6 +20,7 @@ interface PotentialMatchCardProps {
   isProcessing?: boolean;
   onDetails: () => void;
   onAction: () => void;
+  onVibeCheck?: () => void;
 }
 
 export const PotentialMatchCard = memo(function PotentialMatchCard({
@@ -40,6 +41,7 @@ export const PotentialMatchCard = memo(function PotentialMatchCard({
   isProcessing,
   onDetails,
   onAction,
+  onVibeCheck,
 }: PotentialMatchCardProps) {
   const isFilled = Boolean(isFilledProp || (typeof availableSlots === 'number' && availableSlots <= 0));
   const isSeeker = type === 'seeker' || priceLabel?.toLowerCase().includes('budget');
@@ -74,11 +76,28 @@ export const PotentialMatchCard = memo(function PotentialMatchCard({
             </div>
           )}
 
-          {/* Match Score Badge */}
-          <span className="absolute top-3 left-3 rounded-full bg-slate-900/80 backdrop-blur px-2.5 py-1 text-xs font-bold text-white shadow-xs flex items-center gap-1">
+          {/* Match Score Badge with Vibe Check trigger */}
+          <button
+            type="button"
+            onClick={(e) => {
+              if (onVibeCheck) {
+                e.stopPropagation();
+                onVibeCheck();
+              }
+            }}
+            title={onVibeCheck ? "Click to view AI Compatibility Vibe Check" : undefined}
+            className={`absolute top-3 left-3 rounded-full bg-slate-900/85 backdrop-blur px-2.5 py-1 text-xs font-bold text-white shadow-xs flex items-center gap-1.5 transition-all ${
+              onVibeCheck ? "hover:scale-105 hover:bg-slate-900 ring-1 ring-white/20 cursor-pointer" : ""
+            }`}
+          >
             <Sparkles className="w-3 h-3 text-amber-300" />
-            {matchScore}% Match
-          </span>
+            <span>{matchScore}% Match</span>
+            {onVibeCheck && (
+              <span className="text-[9px] px-1 py-0.5 rounded bg-emerald-500 text-white font-black uppercase tracking-wider">
+                Vibe
+              </span>
+            )}
+          </button>
 
           {/* Verified Badge */}
           {isVerified && !isFilled && (

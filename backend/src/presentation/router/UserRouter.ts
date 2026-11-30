@@ -1,9 +1,13 @@
 import { Router } from "express";
-import type { Request, Response } from "express";
+import type { Request, Response, RequestHandler } from "express";
 import type { IUserController } from "@presentation/interface/IUserController";
 
-export function createUserRouter(userController: IUserController): Router {
+export function createUserRouter(userController: IUserController, authMiddleware?: RequestHandler): Router {
     const router = Router();
+
+    router.get("/:userId/vibe-check", ...(authMiddleware ? [authMiddleware] : []), async (req: Request, res: Response) => {
+        return await userController.getVibeCheck(req, res);
+    });
 
     router.get("/:userId/public-profile", async (req: Request, res: Response) => {
         return await userController.getPublicProfile(req, res);

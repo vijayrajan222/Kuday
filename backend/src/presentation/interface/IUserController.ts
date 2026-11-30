@@ -7,4 +7,5 @@ export interface IUserController {
     getUserProfile(req: Request, res: Response): Promise<void>;
     getPublicProfile(req: Request, res: Response): Promise<void>;
     changePassword(req: Request, res: Response): Promise<void>;
+    getVibeCheck(req: Request, res: Response): Promise<void>;
 }

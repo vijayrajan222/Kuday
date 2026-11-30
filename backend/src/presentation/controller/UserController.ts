@@ -6,6 +6,8 @@ import type { IUpdateRoleUseCase } from "@application/interfaces/use-case/user/I
 import type { IGetUserProfileUseCase } from "@application/interfaces/use-case/user/IGetUserProfileUseCase";
 import type { IGetUserPublicProfileUseCase } from "@application/interfaces/use-case/user/IGetUserPublicProfileUseCase";
 import type { IChangePasswordUseCase } from "@application/interfaces/use-case/user/IChangePasswordUseCase";
+import type { IGetVibeCheckUseCase } from "@application/interfaces/use-case/ai/IGetVibeCheckUseCase";
+import type { AuthenticatedRequest } from "@presentation/middleware/AuthMiddleware";
 import type { IUserController } from "@presentation/interface/IUserController";
 import { UpdateProfileSchema } from "@presentation/utils/validators/zod/UpdateProfileSchema";
 import { ChangePasswordSchema } from "@presentation/utils/validators/zod/ChangePasswordSchema";
@@ -19,7 +21,8 @@ export class UserController implements IUserController {
         private updateRoleUseCase: IUpdateRoleUseCase,
         private getUserProfileUseCase: IGetUserProfileUseCase,
         private changePasswordUseCase: IChangePasswordUseCase,
-        private getUserPublicProfileUseCase?: IGetUserPublicProfileUseCase
+        private getUserPublicProfileUseCase?: IGetUserPublicProfileUseCase,
+        private getVibeCheckUseCase?: IGetVibeCheckUseCase
     ) {}
 
     async updateProfile(req: Request, res: Response): Promise<void> {
@@ -180,6 +183,40 @@ export class UserController implements IUserController {
             }
             res.status(HttpStatusCodes.BAD_REQUEST).json(
                 ApiResponse.error(error instanceof Error ? error.message : "Failed to change password")
+            );
+        }
+    }
+
+    async getVibeCheck(req: Request, res: Response): Promise<void> {
+        try {
+            const targetUserId = req.params.userId as string;
+            const authReq = req as AuthenticatedRequest;
+            const viewerUserId = authReq.user?.id || (req.query.viewerId as string);
+
+            if (!viewerUserId) {
+                res.status(HttpStatusCodes.UNAUTHORIZED).json(
+                    ApiResponse.error("Authentication required to run a compatibility vibe check.")
+                );
+                return;
+            }
+
+            if (!this.getVibeCheckUseCase) {
+                res.status(HttpStatusCodes.INTERNAL_SERVER_ERROR).json(
+                    ApiResponse.error("Vibe Check service is not configured.")
+                );
+                return;
+            }
+
+            const result = await this.getVibeCheckUseCase.execute(viewerUserId, targetUserId);
+
+            res.status(HttpStatusCodes.OK).json(
+                ApiResponse.success(result, "Compatibility vibe check completed successfully")
+            );
+        } catch (error: unknown) {
+            const err = error as { statusCode?: number; message?: string };
+            const status = err.statusCode || HttpStatusCodes.BAD_REQUEST;
+            res.status(status).json(
+                ApiResponse.error(err.message || "Failed to calculate compatibility vibe check")
             );
         }
     }

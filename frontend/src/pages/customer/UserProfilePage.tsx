@@ -33,6 +33,7 @@ import { deduplicateAmenities, type FormattedAmenity } from '@/utils/amenitiesHe
 import type { RoomEntity, SeekerPreferenceEntity } from '@/types/onboarding.types';
 import { HostLocationMap } from '@/components/common/HostLocationMap';
 import { ReportUserModal } from '@/components/common/ReportUserModal';
+import { VibeCheckModal } from '@/components/common/VibeCheckModal';
 
 interface TargetUserProfile {
   id?: string;
@@ -73,6 +74,7 @@ export default function UserProfilePage() {
   const [hostRoom, setHostRoom] = useState<RoomEntity | null>(null);
   const [seekerPref, setSeekerPref] = useState<SeekerPreferenceEntity | null>(null);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [isVibeCheckOpen, setIsVibeCheckOpen] = useState(false);
 
   // Interest hook for connection status and actions
   const {
@@ -379,6 +381,21 @@ export default function UserProfilePage() {
                 </button>
               )}
 
+              {/* AI Compatibility Vibe Check Action */}
+              {currentUser?.id && userId && currentUser.id !== userId && (
+                <button
+                  type="button"
+                  onClick={() => setIsVibeCheckOpen(true)}
+                  className="w-full py-2.5 rounded-xl bg-linear-to-r from-emerald-500/10 via-sky-500/10 to-purple-500/10 border border-emerald-300/80 hover:border-emerald-500 text-slate-900 font-bold text-xs transition-all flex items-center justify-center gap-2 shadow-2xs hover:shadow-xs cursor-pointer group mt-1"
+                >
+                  <Sparkles className="h-4 w-4 text-emerald-600 group-hover:scale-110 transition-transform" />
+                  <span>AI Compatibility Vibe Check</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-black tracking-wider">
+                    AI
+                  </span>
+                </button>
+              )}
+
               {/* Report User Action (Common for Host and Seeker) */}
               {currentUser?.id && targetId && currentUser.id !== targetId && (
                 <button
@@ -579,6 +596,17 @@ export default function UserProfilePage() {
           reportedUserName={fullName}
           reportedUserRole={targetUser.role}
           reportedUserAvatar={targetUser.selfieUrl}
+        />
+      )}
+
+      {/* AI Compatibility Vibe Check Modal */}
+      {userId && (
+        <VibeCheckModal
+          isOpen={isVibeCheckOpen}
+          onClose={() => setIsVibeCheckOpen(false)}
+          targetUserId={userId}
+          targetUserName={fullName}
+          targetUserPhoto={targetUser.selfieUrl}
         />
       )}
     </div>
