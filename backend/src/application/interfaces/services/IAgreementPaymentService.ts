@@ -22,4 +22,6 @@ export interface IAgreementPaymentService {
   ): Promise<CreatePaymentOrderResult>;
   verifyPayment(params: VerifyPaymentParams): boolean;
   verifyWebhook(rawBody: string, signature: string): boolean;
+  fetchOrder?(orderId: string): Promise<{ id: string; status: string; amount: number }>;
+  fetchOrderPayments?(orderId: string): Promise<Array<{ id: string; status: string; amount: number }>>;
 }

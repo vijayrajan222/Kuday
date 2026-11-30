@@ -48,9 +48,9 @@ export default function CustomerDashboard() {
   const [sortBy, setSortBy] = useState<'match' | 'priceAsc' | 'priceDesc' | 'newest'>('match');
   const [isFilterDrawerOpen, setIsFilterDrawerOpen] = useState(false);
 
-  // Pagination states (12 per page)
+  // Pagination states (8 per page)
   const [currentPage, setCurrentPage] = useState(1);
-  const PAGE_SIZE = 12;
+  const PAGE_SIZE = 8;
 
   // Load Data based on role
   const loadDiscoverData = useCallback(async () => {
@@ -555,6 +555,7 @@ export default function CustomerDashboard() {
                     <PotentialMatchCard
                       key={room.id}
                       id={room.id}
+                      type="room"
                       name={room.title || room.roomType.replace('_', ' ')}
                       location={room.location}
                       priceOrBudget={`₹${room.monthlyRent}`}
@@ -584,6 +585,7 @@ export default function CustomerDashboard() {
                     <PotentialMatchCard
                       key={seeker.id}
                       id={seeker.id}
+                      type="seeker"
                       name={seekerName}
                       location={seeker.preferredLocation}
                       priceOrBudget={`₹${seeker.maxBudget}`}
@@ -607,8 +609,8 @@ export default function CustomerDashboard() {
           </div>
 
           {/* Clean Pagination Bar */}
-          {totalPages > 1 && (
-            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-4 border-t border-slate-200/80 text-xs">
+          {totalItems > 0 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-5 border-t border-slate-200/80 text-xs">
               <span className="text-slate-500 font-medium">
                 Showing{' '}
                 <span className="font-bold text-slate-800">
@@ -619,53 +621,64 @@ export default function CustomerDashboard() {
                   {Math.min(currentPage * PAGE_SIZE, totalItems)}
                 </span>{' '}
                 of <span className="font-bold text-slate-800">{totalItems}</span> listings
+                {totalPages > 1 && (
+                  <span className="ml-2 text-slate-400">
+                    (Page {currentPage} of {totalPages})
+                  </span>
+                )}
               </span>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  disabled={currentPage <= 1}
-                  onClick={() => handlePageChange(currentPage - 1)}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer"
-                >
-                  <ChevronLeft className="h-4 w-4" />
-                  <span>Prev</span>
-                </button>
+              {totalPages > 1 ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={currentPage <= 1}
+                    onClick={() => handlePageChange(currentPage - 1)}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer"
+                  >
+                    <ChevronLeft className="h-4 w-4" />
+                    <span>Prev</span>
+                  </button>
 
-                <div className="flex items-center gap-1">
-                  {Array.from({ length: totalPages }, (_, i) => i + 1)
-                    .filter((p) => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
-                    .map((p, idx, arr) => {
-                      const showEllipsis = idx > 0 && p - arr[idx - 1] > 1;
-                      return (
-                        <div key={p} className="flex items-center gap-1">
-                          {showEllipsis && <span className="text-slate-400 px-1">...</span>}
-                          <button
-                            type="button"
-                            onClick={() => handlePageChange(p)}
-                            className={`h-8 w-8 rounded-xl font-bold transition-all cursor-pointer ${
-                              currentPage === p
-                                ? 'bg-slate-900 text-white shadow-2xs'
-                                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                            }`}
-                          >
-                            {p}
-                          </button>
-                        </div>
-                      );
-                    })}
+                  <div className="flex items-center gap-1">
+                    {Array.from({ length: totalPages }, (_, i) => i + 1)
+                      .filter((p) => p === 1 || p === totalPages || Math.abs(p - currentPage) <= 1)
+                      .map((p, idx, arr) => {
+                        const showEllipsis = idx > 0 && p - arr[idx - 1] > 1;
+                        return (
+                          <div key={p} className="flex items-center gap-1">
+                            {showEllipsis && <span className="text-slate-400 px-1">...</span>}
+                            <button
+                              type="button"
+                              onClick={() => handlePageChange(p)}
+                              className={`h-8 w-8 rounded-xl font-bold transition-all cursor-pointer ${
+                                currentPage === p
+                                  ? 'bg-slate-900 text-white shadow-2xs'
+                                  : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                              }`}
+                            >
+                              {p}
+                            </button>
+                          </div>
+                        );
+                      })}
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={currentPage >= totalPages}
+                    onClick={() => handlePageChange(currentPage + 1)}
+                    className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer"
+                  >
+                    <span>Next</span>
+                    <ChevronRight className="h-4 w-4" />
+                  </button>
                 </div>
-
-                <button
-                  type="button"
-                  disabled={currentPage >= totalPages}
-                  onClick={() => handlePageChange(currentPage + 1)}
-                  className="flex items-center gap-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white font-semibold text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-50 transition-colors shadow-2xs cursor-pointer"
-                >
-                  <span>Next</span>
-                  <ChevronRight className="h-4 w-4" />
-                </button>
-              </div>
+              ) : (
+                <span className="text-[11px] text-slate-400 font-medium bg-slate-100 px-2.5 py-1 rounded-full">
+                  All listings fit on this page
+                </span>
+              )}
             </div>
           )}
         </div>

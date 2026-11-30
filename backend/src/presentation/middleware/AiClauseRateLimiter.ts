@@ -3,7 +3,7 @@ import type { AuthenticatedRequest } from "./AuthMiddleware";
 import { HttpStatusCodes } from "@presentation/utils/HttpStatusCodes";
 
 export const aiClausePerMinuteLimiter = rateLimit({
-  windowMs: 60 * 1000, // 1 minute
+  windowMs: 60 * 1000,
   limit: 10,
   keyGenerator: (req) => (req as AuthenticatedRequest).user?.id || ipKeyGenerator(req.ip ?? "127.0.0.1"),
   handler: (_req, res) => {
@@ -17,7 +17,7 @@ export const aiClausePerMinuteLimiter = rateLimit({
 });
 
 export const aiClausePerDayLimiter = rateLimit({
-  windowMs: 24 * 60 * 60 * 1000, // 24 hours
+  windowMs: 24 * 60 * 60 * 1000,
   limit: 50,
   keyGenerator: (req) => (req as AuthenticatedRequest).user?.id || ipKeyGenerator(req.ip ?? "127.0.0.1"),
   handler: (_req, res) => {

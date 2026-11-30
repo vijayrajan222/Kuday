@@ -51,4 +51,12 @@ export class RazorpayAgreementPaymentService implements IAgreementPaymentService
   verifyWebhook(rawBody: string, signature: string): boolean {
     return this.razorpayService.verifyWebhookSignature(rawBody, signature);
   }
+
+  async fetchOrder(orderId: string): Promise<{ id: string; status: string; amount: number }> {
+    return this.razorpayService.fetchOrder(orderId);
+  }
+
+  async fetchOrderPayments(orderId: string): Promise<Array<{ id: string; status: string; amount: number }>> {
+    return this.razorpayService.fetchOrderPayments(orderId);
+  }
 }

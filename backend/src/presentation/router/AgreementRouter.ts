@@ -37,7 +37,7 @@ export function createAgreementRouter(
     // 5. Accept proposal
     router.post("/:id/accept", agreementController.acceptProposal as RequestHandler);
 
-    // 6. Draft custom clause with AI (preview only, rate-limited)
+    // 6. Draft custom clause with Gemini AI (preview only, rate-limited)
     router.post(
         "/:id/clauses/draft",
         aiClausePerMinuteLimiter as unknown as RequestHandler,

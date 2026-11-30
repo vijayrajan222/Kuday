@@ -53,7 +53,7 @@ export function AgreementClausesSection({
   const [isManualMode, setIsManualMode] = useState(false);
   const [editedClauseText, setEditedClauseText] = useState("");
 
-  // Handler: Draft clause with AI
+  // Draft a complete clause from the user's plain-language request.
   const handleDraftWithAi = async () => {
     const parsedPrompt = draftClauseSchema.safeParse({ userNeed: userNeed.trim() });
     if (!parsedPrompt.success) {
@@ -69,11 +69,11 @@ export function AgreementClausesSection({
       setIsManualMode(false);
 
       if (!res.allowed) {
-        toast.info(res.reason || "The AI flagged this requirement. You may edit it manually.");
+        toast.info(res.reason || "Review the wording and edit it manually if needed.");
       }
     } catch (err) {
       toast.error(getErrorMessage(err));
-      // Fallback to manual writing if AI service fails
+      // Keep the original wording available for manual editing if AI drafting fails.
       setIsManualMode(true);
       setEditedClauseText(userNeed.trim());
     } finally {
@@ -97,7 +97,6 @@ export function AgreementClausesSection({
     onAddClause({
       proposedBy: currentUserId,
       originalText: userNeed.trim() || textToAdd,
-      aiDraftText: draftResult?.clauseText,
       finalText: textToAdd,
       status: "accepted",
       createdAt: new Date().toISOString(),
@@ -123,7 +122,7 @@ export function AgreementClausesSection({
             </h2>
             <p className="text-xs text-slate-500 max-w-2xl">
               Add custom house rules or special covenants (quiet hours, guests, utilities).
-              AI drafts a formal, neutral clause from plain text. Both parties must mutually accept before completion.
+              Gemini AI turns everyday wording into a clear agreement clause. Both parties must mutually accept before completion.
             </p>
           </div>
 
@@ -137,7 +136,7 @@ export function AgreementClausesSection({
         <div className="flex items-start gap-2 text-[11px] text-slate-500 bg-slate-50 border border-slate-200 rounded-xl p-3">
           <Info className="h-4 w-4 text-slate-400 shrink-0 mt-0.5" />
           <span>
-            <strong>AI Drafter Policy:</strong> The AI acts as a drafter only and never auto-inserts clauses. Review the preview carefully before adding to the proposal.
+            <strong>AI drafting:</strong> The preview is a draft, not legal advice. Review and edit the wording before adding it.
           </span>
         </div>
       </div>
@@ -209,7 +208,7 @@ export function AgreementClausesSection({
                 {isDraftingAi ? (
                   <>
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Drafting with Gemini...</span>
+                    <span>Drafting clause...</span>
                   </>
                 ) : (
                   <>
@@ -221,7 +220,7 @@ export function AgreementClausesSection({
             </div>
           )}
 
-          {/* AI Preview & Editing Box */}
+          {/* Suggested wording and editing box */}
           {(draftResult || isManualMode) && (
             <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3 animate-in fade-in duration-200">
               <div className="flex items-center justify-between">
@@ -242,16 +241,22 @@ export function AgreementClausesSection({
                 </button>
               </div>
 
-              {/* Warning if AI flagged disallowed clause */}
+              {/* Warning when AI flags a disallowed clause. */}
               {draftResult && !draftResult.allowed && (
                 <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800 flex items-start gap-2">
                   <AlertTriangle className="h-4 w-4 text-rose-600 shrink-0 mt-0.5" />
                   <div>
-                    <span className="font-bold">AI Flagged Issue:</span> {draftResult.reason}
+                    <span className="font-bold">AI flagged issue:</span> {draftResult.reason}
                     <p className="text-[11px] text-rose-700 mt-1">
                       You may adjust the text below to make it compliant before adding it.
                     </p>
                   </div>
+                </div>
+              )}
+
+              {draftResult?.allowed && draftResult.reason && (
+                <div className="rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-700">
+                  {draftResult.reason}
                 </div>
               )}
 
@@ -279,10 +284,10 @@ export function AgreementClausesSection({
                 />
               </div>
 
-              {/* Legal Disclaimer */}
+              {/* Legal review reminder */}
               <div className="rounded-xl bg-white/80 border border-indigo-100 p-2.5 text-[11px] text-slate-500">
                 <span>
-                  <strong>Disclaimer:</strong> {draftResult?.disclaimer || "AI-drafted clause. Not legal advice. Please review carefully."}
+                  <strong>Disclaimer:</strong> AI-drafted clause. Not legal advice. Review carefully with the other party.
                 </span>
               </div>
 
@@ -337,7 +342,7 @@ export function AgreementClausesSection({
             </p>
             <p className="text-[11px] text-slate-400 max-w-sm mx-auto">
               {isEditable
-                ? "Use the form above to add customized rules using Gemini AI drafting."
+                ? "Use the form above to draft a custom rule with Gemini AI or write the clause manually."
                 : "You can click 'Edit Proposal' above to propose new custom clauses."}
             </p>
           </div>

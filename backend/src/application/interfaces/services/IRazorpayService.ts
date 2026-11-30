@@ -25,5 +25,7 @@ export interface IRazorpayService {
         method?: string | undefined;
         email?: string | undefined;
     }>;
+    fetchOrder(orderId: string): Promise<RazorpayOrderResult>;
+    fetchOrderPayments(orderId: string): Promise<Array<{ id: string; status: string; amount: number }>>;
     getKeyId(): string;
 }

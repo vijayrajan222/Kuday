@@ -7,7 +7,7 @@ import type {
 } from "@application/dto/agreement/DraftClauseDto";
 import { NotFoundError, ForbiddenError, ValidationError } from "@application/errors/AppError";
 
-const DISCLAIMER = "AI-drafted clause. Not legal advice. Please review carefully.";
+const DISCLAIMER = "AI-generated draft only. Review and edit before adding it to the agreement; this is not legal advice.";
 
 export class DraftClauseUseCase implements IDraftClauseUseCase {
   constructor(
@@ -48,7 +48,6 @@ export class DraftClauseUseCase implements IDraftClauseUseCase {
           utilities: agreement.commonTerms.utilities,
         }
       : undefined;
-
     const draftResult = await this.clauseDrafterService.draftClause(userNeed, baseTerms);
 
     return {

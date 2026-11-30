@@ -15,6 +15,7 @@ interface PotentialMatchCardProps {
   isFilled?: boolean;
   availableSlots?: number;
   capacity?: number;
+  type?: 'room' | 'seeker';
   status?: 'accepted' | 'pending' | 'declined' | 'received_pending' | 'none' | null;
   isProcessing?: boolean;
   onDetails: () => void;
@@ -34,12 +35,14 @@ export const PotentialMatchCard = memo(function PotentialMatchCard({
   isFilled: isFilledProp,
   availableSlots,
   capacity,
+  type,
   status,
   isProcessing,
   onDetails,
   onAction,
 }: PotentialMatchCardProps) {
   const isFilled = Boolean(isFilledProp || (typeof availableSlots === 'number' && availableSlots <= 0));
+  const isSeeker = type === 'seeker' || priceLabel?.toLowerCase().includes('budget');
 
   return (
     <div
@@ -53,13 +56,17 @@ export const PotentialMatchCard = memo(function PotentialMatchCard({
         {/* Photo header with overlay badges */}
         <div
           onClick={onDetails}
-          className="relative aspect-[4/3] w-full bg-slate-100 cursor-pointer overflow-hidden"
+          className={`relative w-full bg-slate-100 cursor-pointer overflow-hidden ${
+            isSeeker ? 'aspect-square' : 'aspect-[4/3]'
+          }`}
         >
           {imageUrl ? (
             <img
               src={imageUrl}
               alt={name}
-              className="h-full w-full object-cover object-top group-hover:scale-105 transition-transform duration-300"
+              loading="lazy"
+              decoding="async"
+              className="h-full w-full object-cover object-center group-hover:scale-105 transition-transform duration-300"
             />
           ) : (
             <div className="h-full w-full flex items-center justify-center bg-gradient-to-br from-slate-100 to-slate-200 text-slate-400 font-bold text-2xl">

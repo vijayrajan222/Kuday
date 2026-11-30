@@ -121,8 +121,8 @@ Project2.0/
 ```
                                LEVEL 3 SYSTEM PIPELINE
 ┌─────────────────────────┐     ┌─────────────────────────┐     ┌─────────────────────────┐
-│   Geographic Discovery  │ ──> │   Turn-Based Agreement  │ ──> │   Gemini AI Legal Drafter│
-│  Interactive Leaflet Map│     │   Lock & Proposal Flow  │     │   Safety & Anti-Bias    │
+│   Geographic Discovery  │ ──> │   Turn-Based Agreement  │ ──> │   Gemini AI Clause Drafting   │
+│  Interactive Leaflet Map│     │   Lock & Proposal Flow  │     │   Common Rule Templates    │
 └─────────────────────────┘     └─────────────────────────┘     └─────────────────────────┘
              │                               │                               │
              ▼                               ▼                               ▼
@@ -161,11 +161,10 @@ Project2.0/
 - **Whole-Proposal Negotiation Flow (`SubmitAgreementProposalUseCase.ts`, `AcceptAgreementProposalUseCase.ts`)**:
   - Full revision history tracking with proposal snapshots (`rent`, `deposit`, `moveInDate`, `durationMonths`, `noticePeriodDays`, `paymentDueDay`, `utilities`, `houseRules`, `customClauses`).
   - Either party can propose edits; counterparty reviews and accepts or counter-proposes.
-- **AI-Assisted Clause Drafter (`DraftClauseUseCase.ts`, Google Gemini `@google/genai`)**:
-  - Transforms conversational user requests into formal, legally sound residential rental clauses under Indian tenancy standards.
-  - **Safety & Non-Discrimination Guardrails**: Automatically detects and rejects clauses based on caste, religion, gender, sexual orientation, marital status, or nationality.
-  - **Base Terms Conflict Detection**: Warns if the clause contradicts primary financial terms (e.g. attempting to alter agreed rent or notice periods).
-  - Clear user-facing disclaimers and editable previews prior to agreement insertion.
+- **AI Clause Drafting (`GeminiClauseDrafterService.ts`, `DraftClauseUseCase.ts`)**:
+    - Uses Gemini to rewrite plain-language house rules into complete, professional clauses while preserving the user's intent.
+    - Returns a reviewable AI-generated preview; both parties review and accept the final clause.
+    - Does not determine legal validity or provide legal advice.
 - **Cryptographic Tamper-Evident PDF Generation (`PdfGeneratorService.ts`, `pdfkit`)**:
   - Generates a finalized residential rental contract including agreed terms, rules, clauses, parties' identity details, move-in schedules, and mutual acceptance timestamps.
   - Computes and embeds an authoritative **SHA-256 integrity hash** into the document footer.
@@ -277,7 +276,7 @@ The backend adheres to Clean Architecture guidelines and SOLID principles:
 |---|---|---|---|
 | **Domain Layer** | Pure business entities (`AgreementEntity`, `RoomEntity`, `UserEntity`, `ReportEntity`) & algorithms (`feeCalculator`, `matchingAlgorithm`). | **100% Compliant** | Zero external dependencies; no database or framework imports. |
 | **Application Layer** | Use cases, input/output DTOs, repository interfaces, custom error classes. | **100% Compliant** | Depends strictly on Domain abstractions; no direct presentation dependencies. |
-| **Infrastructure Layer** | Mongoose schemas/models, repository implementations, third-party adapters (Cloudinary, Razorpay, Gemini, Nodemailer, PdfKit). | **100% Compliant** | Implements application interfaces via Inversion of Control. |
+| **Infrastructure Layer** | Mongoose schemas/models, repository implementations, third-party adapters (Cloudinary, Razorpay, Nodemailer, PdfKit). | **100% Compliant** | Implements application interfaces via Inversion of Control. |
 | **Presentation Layer** | Express controllers, route definitions, Zod validation middleware, HTTP response envelopes. | **100% Compliant** | Transforms HTTP requests into DTOs and handles response serialization. |
 
 ### Design Patterns Enforced
@@ -293,7 +292,7 @@ The backend adheres to Clean Architecture guidelines and SOLID principles:
 
 - **Atomic Slot Booking**: Mongoose conditional updates prevent overbooking even under racing requests.
 - **Cryptographic Agreement Integrity**: PDF contracts feature embedded SHA-256 checksums to verify authenticity.
-- **Anti-Discrimination Guardrails**: Integrated Gemini AI clause drafter automatically rejects discriminatory conditions.
+- **Anti-Discrimination Guardrails**: Deterministic clause templates format common house rules and leave unsupported text unchanged for review.
 - **Silent JWT Auto-Renewal**: Secure `httpOnly` refresh cookies with Axios concurrency queueing.
 - **Database TTL Indexes**: Automated purging of expired OTPs and temporary records.
 
@@ -351,7 +350,7 @@ The backend adheres to Clean Architecture guidelines and SOLID principles:
 - `DELETE /agreements/:id/lock` — Release editing lock
 - `POST /agreements/:id/proposals` — Submit terms proposal
 - `POST /agreements/:id/accept` — Accept proposal and transition to payment
-- `POST /agreements/:id/draft-clause` — AI-assisted clause drafting with safety checks
+  - `POST /agreements/:id/draft-clause` — Gemini AI clause draft preview
 - `POST /agreements/:id/payment-order` — Create platform fee payment order
 - `POST /agreements/verify-payment` — Verify payment signature and atomically activate agreement
 - `POST /agreements/webhook` — Razorpay webhook endpoint for async payment confirmation
@@ -410,7 +409,6 @@ The backend adheres to Clean Architecture guidelines and SOLID principles:
 - **Cloudinary Account**: For image CDN hosting
 - **SMTP Provider**: E.g. Gmail App Password for OTP emails
 - **Razorpay Account**: Key ID & Secret for payments
-- **Gemini API Key**: For AI clause drafting
 
 ### 2. Backend Setup
 ```bash
@@ -431,7 +429,6 @@ EMAIL_USER=your_email@gmail.com
 EMAIL_PASS=your_gmail_app_password
 RAZORPAY_KEY_ID=your_razorpay_key_id
 RAZORPAY_KEY_SECRET=your_razorpay_key_secret
-GEMINI_API_KEY=your_gemini_api_key
 NODE_ENV=development
 ```
 

@@ -169,4 +169,50 @@ export class RazorpayService implements IRazorpayService {
             throw new ValidationError(errorMsg);
         }
     }
+
+    async fetchOrder(orderId: string): Promise<RazorpayOrderResult> {
+        const client = this.getClient();
+        try {
+            const order = (await client.orders.fetch(orderId)) as {
+                id: string;
+                amount: number | string;
+                currency: string;
+                receipt?: string;
+                status: string;
+            };
+
+            return {
+                id: order.id,
+                amount: Number(order.amount),
+                currency: order.currency,
+                receipt: order.receipt || "",
+                status: order.status,
+            };
+        } catch (error: unknown) {
+            const err = error as { description?: string; message?: string };
+            const errorMsg = err.description || err.message || "Failed to fetch Razorpay order";
+            console.error("[Razorpay] Fetch order failed:", errorMsg);
+            throw new ValidationError(errorMsg);
+        }
+    }
+
+    async fetchOrderPayments(orderId: string): Promise<Array<{ id: string; status: string; amount: number }>> {
+        const client = this.getClient();
+        try {
+            const res = (await client.orders.fetchPayments(orderId)) as {
+                items?: Array<{ id: string; status: string; amount: number | string }>;
+            };
+
+            return (res.items || []).map((p) => ({
+                id: p.id,
+                status: p.status,
+                amount: Number(p.amount),
+            }));
+        } catch (error: unknown) {
+            const err = error as { description?: string; message?: string };
+            const errorMsg = err.description || err.message || "Failed to fetch order payments";
+            console.error("[Razorpay] Fetch order payments failed:", errorMsg);
+            throw new ValidationError(errorMsg);
+        }
+    }
 }

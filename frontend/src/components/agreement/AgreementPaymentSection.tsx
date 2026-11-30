@@ -80,10 +80,10 @@ export function AgreementPaymentSection({
       setProcessing(true);
       const orderData = await agreementService.createPaymentOrder(agreement.id);
 
-      // If fee was waived (e.g. premium seeker)
-      if (orderData.waived) {
+      // If fee was waived (e.g. premium seeker) or already completed
+      if (orderData.waived || orderData.agreement?.payment?.status === "completed" || orderData.agreement?.status === "completed") {
         toast.success(
-          orderData.waiverReason || "Agreement fee waived for Kuday Premium member!"
+          orderData.waiverReason || "Agreement fee paid and verified! Agreement unlocked."
         );
         onPaymentSuccess(orderData.agreement);
         return;
@@ -119,8 +119,10 @@ export function AgreementPaymentSection({
         description: "Residential Agreement Verification Fee",
         order_id: orderData.orderId,
         prefill: {
-          name: `${seeker?.firstName || ""} ${seeker?.lastName || ""}`.trim(),
-          email: seeker?.email || "",
+          ...(`${seeker?.firstName || ""} ${seeker?.lastName || ""}`.trim()
+            ? { name: `${seeker?.firstName || ""} ${seeker?.lastName || ""}`.trim() }
+            : {}),
+          ...(seeker?.email ? { email: seeker.email } : {}),
         },
         theme: {
           color: "#0f172a",
@@ -230,7 +232,7 @@ export function AgreementPaymentSection({
               </div>
               <div className="flex items-start gap-2.5">
                 <Sparkles className="h-4 w-4 text-indigo-600 shrink-0 mt-0.5" />
-                <span>Gemini AI legal neutrality scan &amp; bilateral custom covenants</span>
+                <span>Gemini AI clause drafting and bilateral custom covenants</span>
               </div>
               <div className="flex items-start gap-2.5">
                 <ShieldCheck className="h-4 w-4 text-sky-600 shrink-0 mt-0.5" />

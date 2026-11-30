@@ -66,13 +66,14 @@ export class MongoRoomRepository implements IRoomRepository {
         // Defensive backfill if availableSlots is undefined or null on this room
         await RoomModel.updateOne(
             { _id: roomId, $or: [{ availableSlots: { $exists: false } }, { availableSlots: null }] },
-            [{ $set: { availableSlots: { $ifNull: ["$capacity", 1] } } }]
+            [{ $set: { availableSlots: { $ifNull: ["$capacity", 1] } } }],
+            { updatePipeline: true }
         ).exec();
 
         const doc = await RoomModel.findOneAndUpdate(
             { _id: roomId, availableSlots: { $gt: 0 } },
             { $inc: { availableSlots: -1 } },
-            { new: true }
+            { returnDocument: 'after' }
         ).exec();
         if (doc) {
             if ((doc.availableSlots ?? 0) <= 0) {
@@ -90,7 +91,7 @@ export class MongoRoomRepository implements IRoomRepository {
         // Defensive backfill if availableSlots is undefined or null on this room
         await RoomModel.updateOne(
             { _id: roomId, $or: [{ availableSlots: { $exists: false } }, { availableSlots: null }] },
-            [{ $set: { availableSlots: 0 } }]
+            { $set: { availableSlots: 0 } }
         ).exec();
 
         const doc = await RoomModel.findOneAndUpdate(
@@ -99,7 +100,7 @@ export class MongoRoomRepository implements IRoomRepository {
                 $expr: { $lt: [{ $ifNull: ["$availableSlots", 0] }, { $ifNull: ["$capacity", 1] }] },
             },
             { $inc: { availableSlots: 1 } },
-            { new: true }
+            { returnDocument: 'after' }
         ).exec();
         if (doc && (doc.availableSlots ?? 0) > 0) {
             await RoomModel.findByIdAndUpdate(roomId, { $set: { isActive: true } }).exec();

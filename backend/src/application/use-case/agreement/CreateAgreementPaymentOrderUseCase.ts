@@ -129,8 +129,73 @@ export class CreateAgreementPaymentOrderUseCase implements ICreateAgreementPayme
     // Generate or reuse order with payment service abstraction
     let orderId = agreement.payment?.orderId;
     let providerName = agreement.payment?.provider || this.paymentService.getProviderName();
-
     let keyId: string | undefined;
+
+    // Check if the existing order was already paid on Razorpay (e.g. if verification failed previously)
+    if (orderId && this.paymentService.getProviderName() === "razorpay" && this.paymentService.fetchOrder) {
+      try {
+        const orderInfo = await this.paymentService.fetchOrder(orderId);
+        if (orderInfo.status === "paid") {
+          // The order was already captured on Razorpay! Activate agreement now.
+          let paymentId = agreement.payment?.paymentId;
+          if (!paymentId && this.paymentService.fetchOrderPayments) {
+            const payments = await this.paymentService.fetchOrderPayments(orderId);
+            const captured = payments.find((p) => p.status === "captured") || payments[0];
+            paymentId = captured?.id;
+          }
+
+          const { agreement: activatedAg, slotReserved } = await activateAgreement(
+            {
+              agreementRepository: this.agreementRepository,
+              roomRepository: this.roomRepository,
+              userRepository: this.userRepository,
+              interestRepository: this.interestRepository,
+              seekerPreferenceRepository: this.seekerPreferenceRepository,
+              socketService: this.socketService,
+            },
+            agreement.id,
+            {
+              payment: {
+                required: true,
+                payerId: seeker.id,
+                amount: fee.amount,
+                provider: "razorpay",
+                orderId,
+                paymentId: paymentId || `pay_${orderId}`,
+                status: "completed",
+              },
+            }
+          );
+
+          if (!slotReserved) {
+            throw new ValidationError("No available slots remaining for this room.");
+          }
+
+          const enriched = await enrichAgreement(activatedAg || agreement, this.userRepository, this.roomRepository);
+
+          if (this.socketService) {
+            this.socketService.emitToAgreement?.(agreement.id, "agreement_updated", enriched);
+            this.socketService.emitToAgreement?.(agreement.id, "agreement_finalized", enriched);
+            this.socketService.notifyUser(host.id, "agreement_updated", enriched);
+            this.socketService.notifyUser(seeker.id, "agreement_updated", enriched);
+          }
+
+          return {
+            waived: false,
+            orderId,
+            amount: fee.amountPaise,
+            currency: "INR",
+            provider: providerName,
+            keyId: this.paymentService.getKeyId?.(),
+            agreement: enriched,
+            appliedOffer: fee.appliedOffer,
+          };
+        }
+      } catch (checkErr: any) {
+        console.warn("[AgreementPayment] Existing order invalid or not found on Razorpay; creating fresh order:", checkErr?.message);
+        orderId = undefined;
+      }
+    }
 
     if (!orderId || agreement.payment?.provider !== this.paymentService.getProviderName()) {
       const receipt = `agr_${agreement.id.slice(-8)}_${Date.now().toString().slice(-4)}`;
