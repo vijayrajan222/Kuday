@@ -16,6 +16,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { useInterest } from '@/hooks/useInterest';
 import { onboardingService } from '@/services/onboardingService';
 import { PotentialMatchCard } from '@/components/dashboard/PotentialMatchCard';
+import { VibeCheckModal } from '@/components/common/VibeCheckModal';
 import { ROUTES } from '@/constants/routes';
 import { toast } from '@/hooks/useToast';
 import { getErrorMessage } from '@/utils/errorHandler';
@@ -35,6 +36,7 @@ export default function CustomerDashboard() {
   const [rooms, setRooms] = useState<RoomEntity[]>([]);
   const [seekers, setSeekers] = useState<SeekerPreferenceEntity[]>([]);
   const [loading, setLoading] = useState(true);
+  const [vibeTargetUser, setVibeTargetUser] = useState<{ id: string; name: string; photo?: string } | null>(null);
 
   // Interest hook
   const { getInterestStatus, sendInterest, processingId } = useInterest(user?.id);
@@ -571,6 +573,11 @@ export default function CustomerDashboard() {
                       isProcessing={processingId === room.id}
                       onDetails={() => navigate(ROUTES.ROOM_DETAILS.replace(':roomId', room.id))}
                       onAction={() => handleSendInterest(room.id, hostName, hostUserId)}
+                      onVibeCheck={
+                        hostUserId && hostUserId !== user?.id
+                          ? () => setVibeTargetUser({ id: hostUserId, name: hostName, photo: room.host?.selfieUrl })
+                          : undefined
+                      }
                     />
                   );
                 })
@@ -603,6 +610,11 @@ export default function CustomerDashboard() {
                         }
                       }}
                       onAction={() => handleSendInterest(seeker.id, seekerName, seekerUserId)}
+                      onVibeCheck={
+                        seekerUserId && seekerUserId !== user?.id
+                          ? () => setVibeTargetUser({ id: seekerUserId, name: seekerName, photo: seeker.seeker?.selfieUrl })
+                          : undefined
+                      }
                     />
                   );
                 })}
@@ -682,6 +694,17 @@ export default function CustomerDashboard() {
             </div>
           )}
         </div>
+      )}
+
+      {/* AI Compatibility Vibe Check Modal */}
+      {vibeTargetUser && (
+        <VibeCheckModal
+          isOpen={Boolean(vibeTargetUser)}
+          onClose={() => setVibeTargetUser(null)}
+          targetUserId={vibeTargetUser.id}
+          targetUserName={vibeTargetUser.name}
+          targetUserPhoto={vibeTargetUser.photo}
+        />
       )}
     </div>
   );

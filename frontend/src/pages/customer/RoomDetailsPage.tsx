@@ -18,6 +18,7 @@ import {
   Laptop,
   Wine,
   ShieldAlert,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useInterest } from '@/hooks/useInterest';
@@ -27,6 +28,7 @@ import { deduplicateAmenities } from '@/utils/amenitiesHelper';
 import type { RoomEntity } from '@/types/onboarding.types';
 import { HostLocationMap } from '@/components/common/HostLocationMap';
 import { ReportUserModal } from '@/components/common/ReportUserModal';
+import { VibeCheckModal } from '@/components/common/VibeCheckModal';
 
 export default function RoomDetailsPage() {
   const { roomId } = useParams<{ roomId: string }>();
@@ -36,6 +38,7 @@ export default function RoomDetailsPage() {
   const [room, setRoom] = useState<RoomEntity | null>(null);
   const [loading, setLoading] = useState(true);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
+  const [isVibeCheckOpen, setIsVibeCheckOpen] = useState(false);
 
   // Interest hook for sending/checking interest status
   const {
@@ -481,6 +484,21 @@ export default function RoomDetailsPage() {
                 </button>
               )}
 
+              {/* AI Compatibility Vibe Check with Host */}
+              {user?.id && hostUserId && user.id !== hostUserId && (
+                <button
+                  type="button"
+                  onClick={() => setIsVibeCheckOpen(true)}
+                  className="w-full py-2.5 rounded-xl bg-linear-to-r from-emerald-500/10 via-sky-500/10 to-purple-500/10 border border-emerald-300 hover:border-emerald-500 text-slate-900 font-bold text-xs transition-all flex items-center justify-center gap-2 shadow-2xs hover:shadow-xs cursor-pointer group"
+                >
+                  <Sparkles className="h-4 w-4 text-emerald-600 group-hover:scale-110 transition-transform" />
+                  <span>AI Compatibility Vibe Check</span>
+                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-emerald-600 text-white font-black tracking-wider">
+                    AI
+                  </span>
+                </button>
+              )}
+
               <button
                 type="button"
                 onClick={() => hostUserId && navigate(ROUTES.USER_PROFILE.replace(':userId', hostUserId))}
@@ -541,6 +559,17 @@ export default function RoomDetailsPage() {
           reportedUserName={hostName}
           reportedUserRole="host"
           reportedUserAvatar={room.host?.selfieUrl}
+        />
+      )}
+
+      {/* AI Compatibility Vibe Check Modal */}
+      {hostUserId && (
+        <VibeCheckModal
+          isOpen={isVibeCheckOpen}
+          onClose={() => setIsVibeCheckOpen(false)}
+          targetUserId={hostUserId}
+          targetUserName={hostName}
+          targetUserPhoto={room.host?.selfieUrl}
         />
       )}
     </div>

@@ -177,6 +177,18 @@ export const PotentialMatchCard = memo(function PotentialMatchCard({
             Details
           </button>
 
+          {onVibeCheck && (
+            <button
+              type="button"
+              onClick={onVibeCheck}
+              title="Run AI Compatibility Vibe Check"
+              className="rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800 transition-all flex items-center justify-center gap-1 shadow-2xs hover:shadow-xs cursor-pointer shrink-0"
+            >
+              <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Vibe Check</span>
+            </button>
+          )}
+
           {isFilled ? (
             <button
               type="button"

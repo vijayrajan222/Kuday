@@ -37,6 +37,7 @@ import type { Visit, TimeSlot } from '@/types/visit.types';
 import type { ActiveRoommateResponse } from '@/types/agreement.types';
 import { YourRoommateSection } from '@/components/agreement/YourRoommateSection';
 import { ReportUserModal } from '@/components/common/ReportUserModal';
+import { VibeCheckModal } from '@/components/common/VibeCheckModal';
 
 interface EmptyStateCardProps {
   icon: React.ElementType;
@@ -150,6 +151,7 @@ export default function MatchedPage() {
   const [selectedMatch, setSelectedMatch] = useState<InterestDetail | null>(null);
   const [unmatchTarget, setUnmatchTarget] = useState<{ id: string; name: string } | null>(null);
   const [activeRoommate, setActiveRoommate] = useState<ActiveRoommateResponse | ActiveRoommateResponse[] | null>(null);
+  const [vibeTargetUser, setVibeTargetUser] = useState<{ id: string; name: string; photo?: string } | null>(null);
 
   const loadActiveRoommate = useCallback(() => {
     agreementService
@@ -863,6 +865,19 @@ export default function MatchedPage() {
                   <div className="flex items-center gap-2 pt-2 border-t border-slate-100">
                     <button
                       type="button"
+                      onClick={() => {
+                        if (sender?.id) {
+                          setVibeTargetUser({ id: sender.id, name: senderName, photo: sender.selfieUrl });
+                        }
+                      }}
+                      className="rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-3 py-2 text-xs font-bold text-emerald-800 transition-colors flex items-center justify-center gap-1 shadow-2xs cursor-pointer shrink-0"
+                      title="Check AI Compatibility before accepting"
+                    >
+                      <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                      <span>Vibe</span>
+                    </button>
+                    <button
+                      type="button"
                       disabled={processingId === item.id}
                       onClick={() => acceptInterest(item.id)}
                       className="flex-1 rounded-lg bg-black py-2 text-xs font-bold uppercase tracking-wider text-white hover:bg-slate-800 transition-colors disabled:opacity-50"
@@ -1166,6 +1181,20 @@ export default function MatchedPage() {
 
                     {/* Action Buttons */}
                     <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (otherUser?.id) {
+                            setVibeTargetUser({ id: otherUser.id, name: otherName, photo: otherUser.selfieUrl });
+                          }
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-900 text-xs font-bold transition-all shadow-2xs cursor-pointer"
+                        title="View AI Compatibility Vibe Check"
+                      >
+                        <Sparkles className="h-3.5 w-3.5 text-emerald-600" />
+                        <span>Vibe Check</span>
+                      </button>
+
                       <button
                         type="button"
                         onClick={() => {
@@ -2210,6 +2239,17 @@ export default function MatchedPage() {
           reportedUserName={reportTarget.name}
           reportedUserRole={reportTarget.role}
           reportedUserAvatar={reportTarget.avatar}
+        />
+      )}
+
+      {/* AI Compatibility Vibe Check Modal */}
+      {vibeTargetUser && (
+        <VibeCheckModal
+          isOpen={Boolean(vibeTargetUser)}
+          onClose={() => setVibeTargetUser(null)}
+          targetUserId={vibeTargetUser.id}
+          targetUserName={vibeTargetUser.name}
+          targetUserPhoto={vibeTargetUser.photo}
         />
       )}
     </div>
