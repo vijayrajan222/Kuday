@@ -642,79 +642,118 @@ export default function MatchedPage() {
 
       {/* Hero Empty State when All tab is selected and there are no items */}
       {activeTab === 'all' && totalActivityCount === 0 ? (
-        <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-linear-to-b from-white via-slate-50/50 to-slate-100/40 p-8 sm:p-10 text-center shadow-2xs">
-          {/* Ambient decorative background glow */}
-          <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-56 w-96 rounded-full bg-emerald-100/30 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-24 right-1/4 h-56 w-72 rounded-full bg-sky-100/30 blur-3xl" />
-
-          <div className="relative z-10 max-w-xl mx-auto space-y-4">
-            <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-linear-to-br from-slate-900 to-slate-800 text-white shadow-md shadow-slate-900/10 mb-2">
-              <Compass className="h-8 w-8 text-emerald-400" />
-            </div>
-
-            <div className="space-y-2">
-              <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-                No Pending Interests or Matches
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
-                Your connections hub is ready! Explore rooms and compatible flatmates on Discover. When you send an interest or accept an incoming request, they will appear right here.
-              </p>
-            </div>
-
-            <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => navigate(ROUTES.EXPLORE)}
-                className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition-all shadow-xs hover:shadow-md cursor-pointer"
-              >
-                <Compass className="h-4 w-4 text-emerald-400" />
-                <span>Explore Discover Page</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </button>
-
-              <button
-                type="button"
-                onClick={() => navigate(ROUTES.PROFILE)}
-                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-all cursor-pointer"
-              >
-                <span>Update Profile Preferences</span>
-              </button>
-            </div>
-
-            {/* 3 Quick highlights */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-6 border-t border-slate-200/60 text-left">
-              <div className="rounded-2xl bg-white/80 border border-slate-200/60 p-3.5 shadow-2xs">
-                <div className="flex items-center gap-2 font-bold text-slate-900 text-xs mb-1">
-                  <Users className="h-3.5 w-3.5 text-emerald-600" />
-                  <span>Find Roommates</span>
+        activeRoommate ? (
+          <div className="relative overflow-hidden rounded-3xl border border-emerald-200/80 bg-linear-to-br from-white via-emerald-50/30 to-slate-50/50 p-6 sm:p-8 shadow-2xs">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+              <div className="flex items-start sm:items-center gap-4">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-500/10 text-emerald-600 border border-emerald-200/60 shrink-0">
+                  <CheckCircle2 className="h-6 w-6" />
                 </div>
-                <p className="text-[11px] text-slate-500 leading-normal">
-                  Browse profiles matched to your budget, habits, and location.
-                </p>
+                <div className="space-y-1">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                    Active Living Tenancy
+                  </div>
+                  <h3 className="text-base sm:text-lg font-bold text-slate-900">
+                    You are settled with {(() => {
+                      const first = Array.isArray(activeRoommate) ? activeRoommate[0] : activeRoommate;
+                      return first?.partner?.firstName
+                        ? `${first.partner.firstName} ${first.partner.lastName || ''}`.trim()
+                        : 'your roommate';
+                    })()}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-slate-500 max-w-xl leading-relaxed">
+                    You have an active agreement in place. Your incoming and sent interests inbox is clear. If you look for new connections or future places, they will appear here.
+                  </p>
+                </div>
               </div>
 
-              <div className="rounded-2xl bg-white/80 border border-slate-200/60 p-3.5 shadow-2xs">
-                <div className="flex items-center gap-2 font-bold text-slate-900 text-xs mb-1">
-                  <Send className="h-3.5 w-3.5 text-sky-600" />
-                  <span>Send Interests</span>
-                </div>
-                <p className="text-[11px] text-slate-500 leading-normal">
-                  Connect with 1-click. Mutual acceptance unlocks in-app chat.
-                </p>
-              </div>
-
-              <div className="rounded-2xl bg-white/80 border border-slate-200/60 p-3.5 shadow-2xs">
-                <div className="flex items-center gap-2 font-bold text-slate-900 text-xs mb-1">
-                  <Calendar className="h-3.5 w-3.5 text-purple-600" />
-                  <span>Visits &amp; Agreements</span>
-                </div>
-                <p className="text-[11px] text-slate-500 leading-normal">
-                  Schedule in-person room visits and draft legally backed digital leases.
-                </p>
+              <div className="flex items-center gap-2 self-start sm:self-auto shrink-0">
+                <button
+                  type="button"
+                  onClick={() => navigate(ROUTES.EXPLORE)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-all shadow-2xs cursor-pointer"
+                >
+                  <Compass className="h-3.5 w-3.5 text-emerald-600" />
+                  <span>Explore Rooms</span>
+                </button>
               </div>
             </div>
           </div>
-        </div>
+        ) : (
+          <div className="relative overflow-hidden rounded-3xl border border-slate-200/80 bg-linear-to-b from-white via-slate-50/50 to-slate-100/40 p-8 sm:p-10 text-center shadow-2xs">
+            {/* Ambient decorative background glow */}
+            <div className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 h-56 w-96 rounded-full bg-emerald-100/30 blur-3xl" />
+            <div className="pointer-events-none absolute -bottom-24 right-1/4 h-56 w-72 rounded-full bg-sky-100/30 blur-3xl" />
+
+            <div className="relative z-10 max-w-xl mx-auto space-y-4">
+              <div className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-linear-to-br from-slate-900 to-slate-800 text-white shadow-md shadow-slate-900/10 mb-2">
+                <Compass className="h-8 w-8 text-emerald-400" />
+              </div>
+
+              <div className="space-y-2">
+                <h3 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
+                  No Pending Interests or Matches
+                </h3>
+                <p className="text-xs sm:text-sm text-slate-500 leading-relaxed">
+                  Your connections hub is ready! Explore rooms and compatible flatmates on Discover. When you send an interest or accept an incoming request, they will appear right here.
+                </p>
+              </div>
+
+              <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => navigate(ROUTES.EXPLORE)}
+                  className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-xs font-bold text-white hover:bg-slate-800 transition-all shadow-xs hover:shadow-md cursor-pointer"
+                >
+                  <Compass className="h-4 w-4 text-emerald-400" />
+                  <span>Explore Discover Page</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => navigate(ROUTES.PROFILE)}
+                  className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50 transition-all cursor-pointer"
+                >
+                  <span>Update Profile Preferences</span>
+                </button>
+              </div>
+
+              {/* 3 Quick highlights */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-6 border-t border-slate-200/60 text-left">
+                <div className="rounded-2xl bg-white/80 border border-slate-200/60 p-3.5 shadow-2xs">
+                  <div className="flex items-center gap-2 font-bold text-slate-900 text-xs mb-1">
+                    <Users className="h-3.5 w-3.5 text-emerald-600" />
+                    <span>Find Roommates</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-normal">
+                    Browse profiles matched to your budget, habits, and location.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-white/80 border border-slate-200/60 p-3.5 shadow-2xs">
+                  <div className="flex items-center gap-2 font-bold text-slate-900 text-xs mb-1">
+                    <Send className="h-3.5 w-3.5 text-sky-600" />
+                    <span>Send Interests</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-normal">
+                    Connect with 1-click. Mutual acceptance unlocks in-app chat.
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-white/80 border border-slate-200/60 p-3.5 shadow-2xs">
+                  <div className="flex items-center gap-2 font-bold text-slate-900 text-xs mb-1">
+                    <Calendar className="h-3.5 w-3.5 text-purple-600" />
+                    <span>Visits &amp; Agreements</span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-normal">
+                    Schedule in-person room visits and draft legally backed digital leases.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
       ) : (
         <>
       {/* Section 1: Received Interests */}
@@ -857,8 +896,28 @@ export default function MatchedPage() {
             tip="Pro-Tip: Keeping your budget and move-in date up-to-date helps seekers find you faster."
           />
         ) : (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 p-5 text-center text-xs text-slate-400">
-            No pending received interests at the moment.
+          <div className="rounded-2xl border border-slate-200/90 bg-linear-to-r from-sky-50/50 via-white to-slate-50/40 p-4 sm:p-5 flex items-center justify-between gap-4 transition-all hover:border-slate-300 shadow-2xs">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-100/80 text-sky-700">
+                <Inbox className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <h4 className="text-xs sm:text-sm font-bold text-slate-800">
+                  No Pending Received Requests
+                </h4>
+                <p className="text-[11px] sm:text-xs text-slate-500">
+                  When seekers or hosts express interest in your profile, their requests will appear here.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate(ROUTES.PROFILE)}
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-sky-700 hover:text-sky-800 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-xl border border-sky-200/60 transition-colors shrink-0 cursor-pointer"
+            >
+              <span>Profile Settings</span>
+              <ArrowRight className="h-3 w-3" />
+            </button>
           </div>
         )}
       </section>
@@ -986,8 +1045,28 @@ export default function MatchedPage() {
             tip="Pro-Tip: You can cancel pending interests at any time before they are accepted."
           />
         ) : (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 p-5 text-center text-xs text-slate-400">
-            No pending sent interests. Explore profiles on the Discover page to connect.
+          <div className="rounded-2xl border border-slate-200/90 bg-linear-to-r from-purple-50/50 via-white to-slate-50/40 p-4 sm:p-5 flex items-center justify-between gap-4 transition-all hover:border-slate-300 shadow-2xs">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-100/80 text-purple-700">
+                <Send className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <h4 className="text-xs sm:text-sm font-bold text-slate-800">
+                  No Pending Sent Requests
+                </h4>
+                <p className="text-[11px] sm:text-xs text-slate-500">
+                  Browse compatible profiles on Discover and send an interest with one click.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate(ROUTES.EXPLORE)}
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-purple-700 hover:text-purple-800 bg-purple-50 hover:bg-purple-100 px-3 py-1.5 rounded-xl border border-purple-200/60 transition-colors shrink-0 cursor-pointer"
+            >
+              <span>Explore Discover</span>
+              <ArrowRight className="h-3 w-3" />
+            </button>
           </div>
         )}
       </section>
@@ -1531,9 +1610,28 @@ export default function MatchedPage() {
             tip="Pro-Tip: Sending a friendly intro message with your interest increases acceptance rates by 40%."
           />
         ) : (
-          <div className="rounded-2xl border border-dashed border-slate-200 bg-white/60 p-5 text-center text-xs text-slate-400">
-            No mutual matches yet. When someone accepts your interest or you accept theirs, they will
-            appear here as a verified Matched roommate.
+          <div className="rounded-2xl border border-slate-200/90 bg-linear-to-r from-emerald-50/50 via-white to-slate-50/40 p-4 sm:p-5 flex items-center justify-between gap-4 transition-all hover:border-slate-300 shadow-2xs">
+            <div className="flex items-center gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100/80 text-emerald-700">
+                <HeartHandshake className="h-5 w-5" />
+              </div>
+              <div className="space-y-0.5">
+                <h4 className="text-xs sm:text-sm font-bold text-slate-800">
+                  No Mutual Matches Yet
+                </h4>
+                <p className="text-[11px] sm:text-xs text-slate-500">
+                  Mutual matches unlock direct messaging, scheduled room visits, and digital rental leases.
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={() => navigate(ROUTES.EXPLORE)}
+              className="hidden sm:inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 hover:text-emerald-800 bg-emerald-50 hover:bg-emerald-100 px-3 py-1.5 rounded-xl border border-emerald-200/60 transition-colors shrink-0 cursor-pointer"
+            >
+              <span>Find Matches</span>
+              <ArrowRight className="h-3 w-3" />
+            </button>
           </div>
         )}
       </section>
