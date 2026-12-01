@@ -570,6 +570,7 @@ export default function RoomDetailsPage() {
           targetUserId={hostUserId}
           targetUserName={hostName}
           targetUserPhoto={room.host?.selfieUrl}
+          baselineScore={room.matchPercentage}
         />
       )}
     </div>

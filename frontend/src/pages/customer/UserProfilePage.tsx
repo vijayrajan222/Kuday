@@ -75,6 +75,7 @@ export default function UserProfilePage() {
   const [seekerPref, setSeekerPref] = useState<SeekerPreferenceEntity | null>(null);
   const [isReportModalOpen, setIsReportModalOpen] = useState(false);
   const [isVibeCheckOpen, setIsVibeCheckOpen] = useState(false);
+  const [matchPercentage, setMatchPercentage] = useState<number | undefined>(undefined);
 
   // Interest hook for connection status and actions
   const {
@@ -99,6 +100,7 @@ export default function UserProfilePage() {
           setLifestyle(data.lifestyle);
           setHostRoom(data.room || null);
           setSeekerPref(data.seekerPreference || null);
+          setMatchPercentage(typeof data.matchPercentage === 'number' ? data.matchPercentage : undefined);
           setLoading(false);
           return;
         }
@@ -607,6 +609,7 @@ export default function UserProfilePage() {
           targetUserId={userId}
           targetUserName={fullName}
           targetUserPhoto={targetUser.selfieUrl}
+          baselineScore={matchPercentage}
         />
       )}
     </div>

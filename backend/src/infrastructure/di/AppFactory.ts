@@ -334,7 +334,8 @@ export function setupAppDependencies(app: Express): SocketGateway {
         userrepo,
         lifestylerepo,
         seekerrepo,
-        vibeCheckService
+        vibeCheckService,
+        roomrepo
     );
 
     const userController = new UserController(

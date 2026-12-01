@@ -115,4 +115,72 @@ export class MatchCalculatorService {
         // Clamp between 60% and 99% for verified matches
         return Math.min(Math.max(total, 65), 98);
     }
+
+    /**
+     * Calculates lifestyle and preference compatibility score (65-98%) between two users (e.g. Seeker-Seeker or Seeker-Host)
+     */
+    static calculateUserMatch(
+        user1Lifestyle?: LifestyleEntity | null,
+        user1Pref?: SeekerPreferenceEntity | null,
+        user2Lifestyle?: LifestyleEntity | null,
+        user2Pref?: SeekerPreferenceEntity | null
+    ): number {
+        let lifestyleScore = 0; // max 50 points
+        let prefScore = 0; // max 50 points
+
+        // 1. Lifestyle Factors
+        if (user1Lifestyle && user2Lifestyle) {
+            // Cleanliness (10 points)
+            if (user1Lifestyle.cleanliness === user2Lifestyle.cleanliness) lifestyleScore += 10;
+            else lifestyleScore += 5;
+
+            // Smoking (10 points)
+            if (user1Lifestyle.smoking === user2Lifestyle.smoking) lifestyleScore += 10;
+            else if (user1Lifestyle.smoking === "never" && user2Lifestyle.smoking === "never") lifestyleScore += 10;
+            else lifestyleScore += 4;
+
+            // Drinking (10 points)
+            if (user1Lifestyle.drinking === user2Lifestyle.drinking) lifestyleScore += 10;
+            else lifestyleScore += 5;
+
+            // Sleep Schedule (10 points)
+            if (user1Lifestyle.sleepSchedule === user2Lifestyle.sleepSchedule || user1Lifestyle.sleepSchedule === "flexible") lifestyleScore += 10;
+            else lifestyleScore += 5;
+
+            // Visitor Policy (10 points)
+            if (user1Lifestyle.visitorPolicy === user2Lifestyle.visitorPolicy || user1Lifestyle.visitorPolicy === "flexible") lifestyleScore += 10;
+            else lifestyleScore += 5;
+        } else {
+            lifestyleScore = 40;
+        }
+
+        // 2. Preferences (Budget & Location)
+        if (user1Pref && user2Pref) {
+            // Location
+            if (user1Pref.preferredLocation && user2Pref.preferredLocation) {
+                const loc1 = user1Pref.preferredLocation.toLowerCase();
+                const loc2 = user2Pref.preferredLocation.toLowerCase();
+                if (loc1.includes(loc2) || loc2.includes(loc1)) prefScore += 25;
+                else prefScore += 12;
+            } else {
+                prefScore += 18;
+            }
+
+            // Budget
+            if (user1Pref.maxBudget && user2Pref.maxBudget) {
+                const diff = Math.abs(user1Pref.maxBudget - user2Pref.maxBudget);
+                const avg = (user1Pref.maxBudget + user2Pref.maxBudget) / 2;
+                if (diff / avg <= 0.2) prefScore += 25;
+                else if (diff / avg <= 0.4) prefScore += 18;
+                else prefScore += 10;
+            } else {
+                prefScore += 20;
+            }
+        } else {
+            prefScore = 45;
+        }
+
+        const total = lifestyleScore + prefScore;
+        return Math.min(Math.max(total, 65), 98);
+    }
 }

@@ -30,7 +30,7 @@ export default function ExplorePage() {
   const [rooms, setRooms] = useState<RoomEntity[]>([]);
   const [seekers, setSeekers] = useState<SeekerPreferenceEntity[]>([]);
   const [loading, setLoading] = useState(true);
-  const [vibeTargetUser, setVibeTargetUser] = useState<{ id: string; name: string; photo?: string } | null>(null);
+  const [vibeTargetUser, setVibeTargetUser] = useState<{ id: string; name: string; photo?: string; matchScore?: number } | null>(null);
 
   // Interest hook
   const { getInterestStatus, sendInterest, processingId } = useInterest(user?.id);
@@ -534,7 +534,7 @@ export default function ExplorePage() {
                       onAction={() => handleSendInterest(room.id, hostName, hostUserId)}
                       onVibeCheck={
                         hostUserId && hostUserId !== user?.id
-                          ? () => setVibeTargetUser({ id: hostUserId, name: hostName, photo: room.host?.selfieUrl })
+                          ? () => setVibeTargetUser({ id: hostUserId, name: hostName, photo: room.host?.selfieUrl, matchScore: room.matchPercentage ?? 85 })
                           : undefined
                       }
                     />
@@ -571,7 +571,7 @@ export default function ExplorePage() {
                       onAction={() => handleSendInterest(seeker.id, seekerName, seekerUserId)}
                       onVibeCheck={
                         seekerUserId && seekerUserId !== user?.id
-                          ? () => setVibeTargetUser({ id: seekerUserId, name: seekerName, photo: seeker.seeker?.selfieUrl })
+                          ? () => setVibeTargetUser({ id: seekerUserId, name: seekerName, photo: seeker.seeker?.selfieUrl, matchScore: seeker.matchPercentage ?? 85 })
                           : undefined
                       }
                     />
@@ -658,6 +658,7 @@ export default function ExplorePage() {
           targetUserId={vibeTargetUser.id}
           targetUserName={vibeTargetUser.name}
           targetUserPhoto={vibeTargetUser.photo}
+          baselineScore={vibeTargetUser.matchScore}
         />
       )}
     </div>

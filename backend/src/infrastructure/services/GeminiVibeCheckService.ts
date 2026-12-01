@@ -69,11 +69,14 @@ function buildLifestyleComparison(
 
 function fallbackCompatibilityAnalysis(
     viewer: UserLifestyleProfile,
-    target: UserLifestyleProfile
+    target: UserLifestyleProfile,
+    baselineScore?: number | undefined
 ): VibeCheckResultDto {
     const comparison = buildLifestyleComparison(viewer, target);
     const matchedCount = comparison.filter((c) => c.match).length;
-    const baseScore = Math.min(95, Math.max(60, 62 + matchedCount * 6));
+    const baseScore = baselineScore !== undefined && baselineScore > 0
+        ? baselineScore
+        : Math.min(95, Math.max(60, 62 + matchedCount * 6));
 
     const harmonyPoints: string[] = [];
     const frictionRisks: string[] = [];
@@ -141,13 +144,14 @@ function fallbackCompatibilityAnalysis(
 export class GeminiVibeCheckService implements IVibeCheckService {
     async analyzeCompatibility(
         viewer: UserLifestyleProfile,
-        target: UserLifestyleProfile
+        target: UserLifestyleProfile,
+        baselineScore?: number | undefined
     ): Promise<VibeCheckResultDto> {
         const comparison = buildLifestyleComparison(viewer, target);
         const apiKey = process.env.GEMINI_API_KEY;
 
         if (!apiKey) {
-            return fallbackCompatibilityAnalysis(viewer, target);
+            return fallbackCompatibilityAnalysis(viewer, target, baselineScore);
         }
 
         const preferredModel = process.env.GEMINI_MODEL || "gemini-3.1-flash-lite";
@@ -156,15 +160,21 @@ export class GeminiVibeCheckService implements IVibeCheckService {
         );
         const ai = new GoogleGenAI({ apiKey });
 
+        const promptPayload = {
+            viewerProfile: viewer,
+            targetProfile: target,
+            lifestyleComparison: comparison,
+            ...(baselineScore !== undefined && baselineScore > 0 ? {
+                baselineScore,
+                instruction: `The calibrated residential compatibility score between these two members is established as exactly ${baselineScore}%. Your output overallScore MUST be ${baselineScore}. Align your compatibilityLevel, tagline, and narrative summary to reflect this ${baselineScore}% score.`,
+            } : {}),
+        };
+
         for (const modelName of candidateModels) {
             try {
                 const response = await ai.models.generateContent({
                     model: modelName,
-                    contents: JSON.stringify({
-                        viewerProfile: viewer,
-                        targetProfile: target,
-                        lifestyleComparison: comparison,
-                    }),
+                    contents: JSON.stringify(promptPayload),
                     config: {
                         systemInstruction: SYSTEM_INSTRUCTION,
                         responseMimeType: "application/json",
@@ -184,11 +194,12 @@ export class GeminiVibeCheckService implements IVibeCheckService {
                     recommendedClause?: { title: string; plainText: string };
                 };
 
-                const score = Math.max(50, Math.min(99, Math.round(Number(parsed.overallScore) || 75)));
+                const score = baselineScore !== undefined && baselineScore > 0
+                    ? baselineScore
+                    : Math.max(50, Math.min(99, Math.round(Number(parsed.overallScore) || 75)));
+
                 const level: VibeCheckResultDto["compatibilityLevel"] =
-                    parsed.compatibilityLevel && ["Exceptional", "Strong", "Moderate", "Challenging"].includes(parsed.compatibilityLevel)
-                        ? parsed.compatibilityLevel
-                        : score >= 85 ? "Exceptional" : score >= 75 ? "Strong" : score >= 65 ? "Moderate" : "Challenging";
+                    score >= 85 ? "Exceptional" : score >= 75 ? "Strong" : score >= 65 ? "Moderate" : "Challenging";
 
                 return {
                     overallScore: score,
@@ -212,6 +223,6 @@ export class GeminiVibeCheckService implements IVibeCheckService {
             }
         }
 
-        return fallbackCompatibilityAnalysis(viewer, target);
+        return fallbackCompatibilityAnalysis(viewer, target, baselineScore);
     }
 }

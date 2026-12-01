@@ -192,6 +192,8 @@ export class UserController implements IUserController {
             const targetUserId = req.params.userId as string;
             const authReq = req as AuthenticatedRequest;
             const viewerUserId = authReq.user?.id || (req.query.viewerId as string);
+            const rawBaseline = req.query.baselineScore ? Number(req.query.baselineScore) : undefined;
+            const baselineScore = typeof rawBaseline === "number" && !isNaN(rawBaseline) && rawBaseline > 0 ? rawBaseline : undefined;
 
             if (!viewerUserId) {
                 res.status(HttpStatusCodes.UNAUTHORIZED).json(
@@ -207,7 +209,7 @@ export class UserController implements IUserController {
                 return;
             }
 
-            const result = await this.getVibeCheckUseCase.execute(viewerUserId, targetUserId);
+            const result = await this.getVibeCheckUseCase.execute(viewerUserId, targetUserId, baselineScore);
 
             res.status(HttpStatusCodes.OK).json(
                 ApiResponse.success(result, "Compatibility vibe check completed successfully")

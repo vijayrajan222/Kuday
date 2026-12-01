@@ -4,6 +4,8 @@ import type { IVibeCheckService, UserLifestyleProfile } from "@application/inter
 import type { IUserRepository } from "@application/interfaces/repository/IUserRepository";
 import type { ILifestyleRepository } from "@application/interfaces/repository/ILifestyleRepository";
 import type { ISeekerPreferenceRepository } from "@application/interfaces/repository/ISeekerPreferenceRepository";
+import type { IRoomRepository } from "@application/interfaces/repository/IRoomRepository";
+import { MatchCalculatorService } from "@domain/services/MatchCalculatorService";
 import { NotFoundError, ValidationError } from "@application/errors/AppError";
 
 export class GetVibeCheckUseCase implements IGetVibeCheckUseCase {
@@ -11,10 +13,11 @@ export class GetVibeCheckUseCase implements IGetVibeCheckUseCase {
         private readonly userRepository: IUserRepository,
         private readonly lifestyleRepository: ILifestyleRepository,
         private readonly seekerPreferenceRepository: ISeekerPreferenceRepository,
-        private readonly vibeCheckService: IVibeCheckService
+        private readonly vibeCheckService: IVibeCheckService,
+        private readonly roomRepository?: IRoomRepository
     ) {}
 
-    async execute(viewerUserId: string, targetUserId: string): Promise<VibeCheckResultDto> {
+    async execute(viewerUserId: string, targetUserId: string, baselineScore?: number | undefined): Promise<VibeCheckResultDto> {
         if (!viewerUserId || !targetUserId) {
             throw new ValidationError("Viewer and target user IDs are required.");
         }
@@ -41,6 +44,43 @@ export class GetVibeCheckUseCase implements IGetVibeCheckUseCase {
             this.seekerPreferenceRepository.findByUserId(viewerUserId),
             this.seekerPreferenceRepository.findByUserId(targetUserId),
         ]);
+
+        // Calibrate baseline score to ensure strict sync with normal match calculations
+        let calibratedScore = baselineScore;
+        if (!calibratedScore || calibratedScore <= 0) {
+            if (this.roomRepository) {
+                if (targetUser.role === 'host') {
+                    const hostRooms = await this.roomRepository.findByHostId(targetUserId);
+                    const room = hostRooms.length > 0 ? hostRooms[0] : null;
+                    if (room) {
+                        calibratedScore = MatchCalculatorService.calculateRoomMatch(
+                            room,
+                            targetLifestyle,
+                            { seekerPreference: viewerPref, seekerLifestyle: viewerLifestyle }
+                        );
+                    }
+                } else if (viewerUser.role === 'host') {
+                    const hostRooms = await this.roomRepository.findByHostId(viewerUserId);
+                    const room = hostRooms.length > 0 ? hostRooms[0] : null;
+                    if (room) {
+                        calibratedScore = MatchCalculatorService.calculateRoomMatch(
+                            room,
+                            viewerLifestyle,
+                            { seekerPreference: targetPref, seekerLifestyle: targetLifestyle }
+                        );
+                    }
+                }
+            }
+
+            if (!calibratedScore) {
+                calibratedScore = MatchCalculatorService.calculateUserMatch(
+                    viewerLifestyle,
+                    viewerPref,
+                    targetLifestyle,
+                    targetPref
+                );
+            }
+        }
 
         const viewerProfile: UserLifestyleProfile = {
             id: viewerUser.id,
@@ -76,6 +116,6 @@ export class GetVibeCheckUseCase implements IGetVibeCheckUseCase {
             preferredLocation: targetPref?.preferredLocation,
         };
 
-        return await this.vibeCheckService.analyzeCompatibility(viewerProfile, targetProfile);
+        return await this.vibeCheckService.analyzeCompatibility(viewerProfile, targetProfile, calibratedScore);
     }
 }

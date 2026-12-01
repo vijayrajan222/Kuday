@@ -18,6 +18,7 @@ interface VibeCheckModalProps {
   targetUserId: string;
   targetUserName: string;
   targetUserPhoto?: string;
+  baselineScore?: number;
   onDraftClause?: (clauseText: string) => void;
 }
 
@@ -27,6 +28,7 @@ export function VibeCheckModal({
   targetUserId,
   targetUserName,
   targetUserPhoto,
+  baselineScore,
   onDraftClause,
 }: VibeCheckModalProps) {
   const [loading, setLoading] = useState(false);
@@ -46,7 +48,7 @@ export function VibeCheckModal({
     setError(null);
 
     vibeCheckService
-      .getVibeCheck(targetUserId)
+      .getVibeCheck(targetUserId, baselineScore)
       .then((res) => {
         if (isMounted) {
           setData(res);
@@ -64,7 +66,7 @@ export function VibeCheckModal({
     return () => {
       isMounted = false;
     };
-  }, [isOpen, targetUserId]);
+  }, [isOpen, targetUserId, baselineScore]);
 
   if (!isOpen) return null;
 
@@ -167,7 +169,7 @@ export function VibeCheckModal({
                 onClick={() => {
                   setLoading(true);
                   setError(null);
-                  vibeCheckService.getVibeCheck(targetUserId).then(setData).catch(err => setError(err.message)).finally(() => setLoading(false));
+                  vibeCheckService.getVibeCheck(targetUserId, baselineScore).then(setData).catch(err => setError(err.message)).finally(() => setLoading(false));
                 }}
                 className="mt-2 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-bold hover:bg-slate-800 transition-colors cursor-pointer"
               >

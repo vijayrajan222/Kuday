@@ -20,6 +20,7 @@ export interface UserLifestyleProfile {
 export interface IVibeCheckService {
     analyzeCompatibility(
         viewer: UserLifestyleProfile,
-        target: UserLifestyleProfile
+        target: UserLifestyleProfile,
+        baselineScore?: number | undefined
     ): Promise<VibeCheckResultDto>;
 }
