@@ -7,6 +7,7 @@ import {
   FileText,
   Copy,
   Check,
+  BookOpen,
 } from 'lucide-react';
 import { vibeCheckService } from '@/services/vibeCheckService';
 import type { VibeCheckResult } from '@/types/vibeCheck.types';
@@ -314,6 +315,32 @@ export function VibeCheckModal({
                       <span>Use This Clause in Agreement</span>
                     </button>
                   )}
+                </div>
+              )}
+
+              {/* RAG Grounding Sources */}
+              {data.groundingSources && data.groundingSources.length > 0 && (
+                <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                      <BookOpen className="h-3.5 w-3.5 text-sky-600" />
+                      <span>Grounded by Kudai Co-Living Playbooks (RAG)</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-1.5">
+                    {data.groundingSources.map((src) => (
+                      <span
+                        key={src.slug}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 shadow-2xs"
+                        title={`Category: ${src.category}`}
+                      >
+                        <span className="truncate max-w-[220px]">{src.title}</span>
+                        <span className="rounded bg-sky-50 text-sky-700 border border-sky-200/70 px-1.5 py-0.2 text-[10px] font-bold">
+                          {Math.round(src.similarity * 100)}%
+                        </span>
+                      </span>
+                    ))}
+                  </div>
                 </div>
               )}
             </>

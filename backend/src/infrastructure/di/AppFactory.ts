@@ -129,6 +129,7 @@ import { RazorpayAgreementPaymentService } from "@infrastructure/services/Razorp
 import { PdfGeneratorService } from "@infrastructure/services/PdfGeneratorService";
 import { GeminiClauseDrafterService } from "@infrastructure/services/GeminiClauseDrafterService";
 import { GeminiVibeCheckService } from "@infrastructure/services/GeminiVibeCheckService";
+import { MongoCoLivingRagRetriever } from "@infrastructure/services/MongoCoLivingRagRetriever";
 import { GetVibeCheckUseCase } from "@application/use-case/ai/GetVibeCheckUseCase";
 
 // Socket Service & Call
@@ -329,7 +330,8 @@ export function setupAppDependencies(app: Express): SocketGateway {
         refreshTokenUseCase
     );
 
-    const vibeCheckService = new GeminiVibeCheckService();
+    const coLivingRagRetriever = new MongoCoLivingRagRetriever();
+    const vibeCheckService = new GeminiVibeCheckService(coLivingRagRetriever);
     const getVibeCheckUseCase = new GetVibeCheckUseCase(
         userrepo,
         lifestylerepo,

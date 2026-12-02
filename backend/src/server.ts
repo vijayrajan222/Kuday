@@ -3,6 +3,7 @@ import express from "express";
 import cors from "cors";
 import { connectMongo } from "@infrastructure/database/ConnectMongoDB";
 import { seedDefaultPlans } from "@infrastructure/database/seedPlans";
+import { seedCoLivingPlaybooks } from "@infrastructure/database/seedCoLivingPlaybooks";
 import { runMigration } from "@infrastructure/database/migrations/migratePostAgreementSchema";
 import { setupAppDependencies } from "@infrastructure/di/AppFactory";
 import { globalErrorHandler } from "@presentation/middleware/ErrorHandlerMiddleware";
@@ -11,6 +12,7 @@ async function startServer(): Promise<void> {
     console.log("Waiting for database connection...");
     await connectMongo();
     await seedDefaultPlans();
+    await seedCoLivingPlaybooks();
     await runMigration();
 
     const PORT = process.env.PORT || 3000;

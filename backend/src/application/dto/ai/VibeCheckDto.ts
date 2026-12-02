@@ -15,4 +15,10 @@ export interface VibeCheckResultDto {
         targetValue: string;
         match: boolean;
     }>;
+    groundingSources?: Array<{
+        slug: string;
+        title: string;
+        category: string;
+        similarity: number;
+    }> | undefined;
 }

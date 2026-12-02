@@ -5,6 +5,13 @@ export interface VibeCheckComparisonItem {
   match: boolean;
 }
 
+export interface VibeCheckGroundingSource {
+  slug: string;
+  title: string;
+  category: string;
+  similarity: number;
+}
+
 export interface VibeCheckResult {
   overallScore: number;
   compatibilityLevel: 'Exceptional' | 'Strong' | 'Moderate' | 'Challenging';
@@ -17,4 +24,5 @@ export interface VibeCheckResult {
     plainText: string;
   };
   lifestyleComparison: VibeCheckComparisonItem[];
+  groundingSources?: VibeCheckGroundingSource[];
 }

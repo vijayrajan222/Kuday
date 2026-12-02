@@ -81,7 +81,8 @@ export const agreementService = {
   async draftClause(id: string, userNeed: string): Promise<DraftClauseResponse> {
     const res = await api.post<{ success: boolean; data: DraftClauseResponse }>(
       API_ENDPOINTS.AGREEMENT.DRAFT_CLAUSE(id),
-      { userNeed }
+      { userNeed },
+      { timeout: 30_000 }
     );
     return res.data.data;
   },
