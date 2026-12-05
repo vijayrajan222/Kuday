@@ -105,7 +105,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               currentUser.role !== updatedUser.role ||
               currentUser.identityVerified !== updatedUser.identityVerified ||
               currentUser.firstName !== updatedUser.firstName ||
-              currentUser.lastName !== updatedUser.lastName;
+              currentUser.lastName !== updatedUser.lastName ||
+              currentUser.selfieUrl !== updatedUser.selfieUrl ||
+              currentUser.idCardUrl !== updatedUser.idCardUrl;
 
             if (isDifferent) {
               storage.setUser(updatedUser);
