@@ -55,7 +55,9 @@ export class UpdateProfileUseCase implements IUpdateProfileUseCase {
             const selfieUrl = await this.storageService.uploadImage(dto.selfieBase64, "kuday_selfies");
             profileUpdates.selfieUrl = selfieUrl;
         } else if (dto.selfieUrl !== undefined) {
-            profileUpdates.selfieUrl = dto.selfieUrl;
+            profileUpdates.selfieUrl = this.storageService?.normalizeUrl
+                ? this.storageService.normalizeUrl(dto.selfieUrl)
+                : dto.selfieUrl;
         }
 
         const updatedUser = await this.userRepository.updateProfile(dto.userId, profileUpdates);

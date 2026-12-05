@@ -25,7 +25,9 @@ export class CreateRoomUseCase implements ICreateRoomUseCase {
             throw new Error("Capacity must be between 1 and 50");
         }
 
-        let finalImages: string[] = providedImages || [];
+        let finalImages: string[] = (providedImages || []).map((imgUrl) =>
+            this.storageService.normalizeUrl ? this.storageService.normalizeUrl(imgUrl) : imgUrl
+        );
 
         if (imagesBase64 && imagesBase64.length > 0) {
             const uploadedUrls = await Promise.all(

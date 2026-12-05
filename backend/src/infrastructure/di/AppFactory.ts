@@ -179,6 +179,7 @@ import { UpdateOfferUseCase } from "@application/use-case/offer/UpdateOfferUseCa
 import { ToggleOfferStatusUseCase } from "@application/use-case/offer/ToggleOfferStatusUseCase";
 import { DeleteOfferUseCase } from "@application/use-case/offer/DeleteOfferUseCase";
 import { createAuthMiddleware } from "@presentation/middleware/AuthMiddleware";
+import { createS3PresignMiddleware } from "@presentation/middleware/S3PresignMiddleware";
 
 export function setupAppDependencies(app: Express): SocketGateway {
     // 1. Repositories
@@ -626,6 +627,9 @@ export function setupAppDependencies(app: Express): SocketGateway {
     );
 
     const authMiddleware = createAuthMiddleware(jwtService, userrepo);
+
+    // Automatically sign private S3 media URLs on all outbound JSON API responses
+    app.use(createS3PresignMiddleware(storageService));
 
     // 5. Routers & Route Mounting
     app.use("/auth", createAuthRouter(authController));

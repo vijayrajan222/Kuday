@@ -45,7 +45,11 @@ export class CreateReportUseCase implements ICreateReportUseCase {
         }
 
         // Upload screenshot proof to Cloudinary if provided
-        let finalScreenshotUrl = screenshotUrl ? screenshotUrl.trim() : undefined;
+        let finalScreenshotUrl = screenshotUrl
+            ? (this.storageService.normalizeUrl
+                ? this.storageService.normalizeUrl(screenshotUrl.trim())
+                : screenshotUrl.trim())
+            : undefined;
         if (screenshotBase64 && screenshotBase64.trim().length > 0) {
             try {
                 finalScreenshotUrl = await this.storageService.uploadImage(
