@@ -3,6 +3,7 @@ import { Server, Socket } from "socket.io";
 import type { ISendMessageUseCase } from "@application/interfaces/use-case/chat/ISendMessageUseCase";
 import type { IMarkMessagesAsReadUseCase } from "@application/interfaces/use-case/chat/IMarkMessagesAsReadUseCase";
 import type { ISocketChatService } from "@application/interfaces/services/ISocketChatService";
+import { getAllowedOrigins } from "@infrastructure/config/corsOrigins";
 
 export class SocketService implements ISocketChatService {
     private io: Server | null = null;
@@ -18,7 +19,7 @@ export class SocketService implements ISocketChatService {
     init(httpServer: HttpServer): Server {
         this.io = new Server(httpServer, {
             cors: {
-                origin: ["http://localhost:5173", "http://localhost:3000"],
+                origin: getAllowedOrigins(),
                 credentials: true,
                 methods: ["GET", "POST"],
             },

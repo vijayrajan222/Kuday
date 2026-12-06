@@ -154,10 +154,22 @@ export default function AgreementPage() {
     ? "Roommate"
     : "Host";
 
+  const [nowMs, setNowMs] = useState(() => Date.now());
+
+  useEffect(() => {
+    if (!agreement?.editLock?.expiresAt) return;
+    const syncTimer = setTimeout(() => setNowMs(Date.now()), 0);
+    const interval = setInterval(() => setNowMs(Date.now()), 5000);
+    return () => {
+      clearTimeout(syncTimer);
+      clearInterval(interval);
+    };
+  }, [agreement?.editLock?.expiresAt]);
+
   const isLockActive = useMemo(() => {
     if (!agreement?.editLock?.userId || !agreement.editLock.expiresAt) return false;
-    return new Date(agreement.editLock.expiresAt).getTime() > Date.now();
-  }, [agreement?.editLock]);
+    return new Date(agreement.editLock.expiresAt).getTime() > nowMs;
+  }, [agreement?.editLock, nowMs]);
 
   const isLockHolder = useMemo(() => {
     return Boolean(isLockActive && agreement?.editLock?.userId === user?.id);

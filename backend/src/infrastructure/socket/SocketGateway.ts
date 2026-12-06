@@ -12,6 +12,7 @@ import { ForbiddenError } from "@application/errors/AppError";
 import type { IStartCallUseCase } from "@application/interfaces/use-case/call/IStartCallUseCase";
 import type { ILogCallUseCase } from "@application/interfaces/use-case/call/ILogCallUseCase";
 import type { CallOutcome, CallType } from "@domain/entities/MessageEntity";
+import { getAllowedOrigins } from "@infrastructure/config/corsOrigins";
 
 export interface AuthenticatedSocket extends Socket {
     data: {
@@ -43,7 +44,7 @@ export class SocketGateway implements ISocketNotificationService, ISocketChatSer
     init(httpServer: HttpServer): Server {
         this.io = new Server(httpServer, {
             cors: {
-                origin: ["http://localhost:5173", "http://localhost:3000"],
+                origin: getAllowedOrigins(),
                 credentials: true,
                 methods: ["GET", "POST"],
             },

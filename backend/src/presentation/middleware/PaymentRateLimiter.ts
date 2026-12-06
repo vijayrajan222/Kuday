@@ -11,7 +11,7 @@ const windowMs = 60 * 1000; // 1 minute window
 const maxRequests = 20; // 20 requests per window
 const store = new Map<string, RateLimitRecord>();
 
-// Clean expired records every 5 minutes
+// Clean expired records every 5 minutes (unref so tests/shutdown don't hang)
 setInterval(() => {
     const now = Date.now();
     for (const [key, record] of store.entries()) {
@@ -19,7 +19,7 @@ setInterval(() => {
             store.delete(key);
         }
     }
-}, 5 * 60 * 1000);
+}, 5 * 60 * 1000).unref();
 
 export function paymentRateLimiter(
     req: AuthenticatedRequest,
