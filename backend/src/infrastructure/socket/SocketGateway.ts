@@ -252,6 +252,7 @@ export class SocketGateway implements ISocketNotificationService, ISocketChatSer
                     this.emitToUser(data.receiverId, "call:incoming", {
                         callId: session.callId,
                         callerId: session.callerId,
+                        callerName: session.callerName,
                         callType: session.callType,
                     });
 

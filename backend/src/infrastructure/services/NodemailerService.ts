@@ -1,7 +1,13 @@
-import nodemailer from "nodemailer";
+import nodemailer, { type Transporter } from "nodemailer";
 import type { IMailService } from "@application/interfaces/services/IMailServices";
+import { ApplicationError } from "@application/errors/AppError";
 
 const OTP_VALID_MINUTES = 10;
+
+function cleanEnvValue(value?: string): string {
+    if (!value) return "";
+    return value.trim().replace(/^(['"])(.*)\1$/, "$2").trim();
+}
 
 /**
  * Builds the HTML for the Kudai verification email.
@@ -141,27 +147,58 @@ function buildOtpEmailText(otp: string): string {
 }
 
 export class NodemailerMailService implements IMailService {
-    private readonly _transporter;
+    private readonly _transporter: Transporter;
+    private readonly _fromAddress: string;
+    private readonly _hasCredentials: boolean;
 
     constructor() {
-        this._transporter = nodemailer.createTransport({
-            service: "gmail",
-            auth: {
-                user: process.env.EMAIL_USER,
-                pass: process.env.EMAIL_PASS,
-            },
-        });
+        const smtpHost = cleanEnvValue(process.env.SMTP_HOST);
+        const smtpPort = Number(cleanEnvValue(process.env.SMTP_PORT)) || 587;
+        const user = cleanEnvValue(process.env.SMTP_USER || process.env.EMAIL_USER);
+        const rawPass = cleanEnvValue(process.env.SMTP_PASS || process.env.EMAIL_PASS);
+        // Google displays 16-char App Passwords with spaces ("xxxx xxxx xxxx xxxx")
+        const pass = smtpHost ? rawPass : rawPass.replace(/\s+/g, "");
+        const from = cleanEnvValue(process.env.EMAIL_FROM) || user;
+
+        this._fromAddress = from;
+        this._hasCredentials = Boolean(user && pass);
+
+        this._transporter = smtpHost
+            ? nodemailer.createTransport({
+                  host: smtpHost,
+                  port: smtpPort,
+                  secure: smtpPort === 465,
+                  auth: { user, pass },
+              })
+            : nodemailer.createTransport({
+                  service: "gmail",
+                  auth: { user, pass },
+              });
     }
 
     async sendOtpEmail(email: string, otp: string): Promise<void> {
+        if (!this._hasCredentials) {
+            console.error("[Mailer] Missing EMAIL_USER / EMAIL_PASS (or SMTP_USER / SMTP_PASS) configuration.");
+            throw new ApplicationError("Email service is temporarily unavailable. Please try again later.", 503);
+        }
+
         const mailOptions = {
-            from: `"Kudai" <${process.env.EMAIL_USER}>`,
+            from: `"Kudai" <${this._fromAddress}>`,
             to: email,
             subject: `${otp} is your Kudai verification code`,
             text: buildOtpEmailText(otp),
             html: buildOtpEmailHtml(otp),
         };
 
-        await this._transporter.sendMail(mailOptions);
+        try {
+            await this._transporter.sendMail(mailOptions);
+        } catch (err: unknown) {
+            const detail = err instanceof Error ? err.message : String(err);
+            console.error("[Mailer] Failed to send OTP email:", detail);
+            throw new ApplicationError(
+                "Unable to send verification email right now. Please try again later.",
+                502
+            );
+        }
     }
 }

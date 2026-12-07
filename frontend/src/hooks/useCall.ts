@@ -40,6 +40,7 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
   const [callState, setCallState] = useState<CallState>('idle');
   const [activeCallId, setActiveCallId] = useState<string | null>(null);
   const [otherUserId, setOtherUserId] = useState<string | null>(null);
+  const [peerName, setPeerName] = useState<string>('');
   const [callType, setCallType] = useState<CallType>('video');
   const [incomingCall, setIncomingCall] = useState<IncomingCallData | null>(null);
   const [callDuration, setCallDuration] = useState<number>(0);
@@ -56,6 +57,7 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
   const iceDisconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const iceRestartAttemptedRef = useRef(false);
   const isBusyTransitionRef = useRef(false);
+  const isCallerRef = useRef(false);
 
   const callStateRef = useRef<CallState>('idle');
   const callTypeRef = useRef<CallType>('video');
@@ -112,6 +114,7 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
     pendingCandidatesRef.current = [];
     iceRestartAttemptedRef.current = false;
     isBusyTransitionRef.current = false;
+    isCallerRef.current = false;
 
     callStateRef.current = 'idle';
     activeCallIdRef.current = null;
@@ -123,6 +126,7 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
     setCallState('idle');
     setActiveCallId(null);
     setOtherUserId(null);
+    setPeerName('');
     setIncomingCall(null);
     setCallDuration(0);
     setIsMuted(false);
@@ -204,6 +208,33 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
       }
     };
 
+    const triggerIceRestart = async () => {
+      if (
+        iceRestartAttemptedRef.current ||
+        !isCallerRef.current ||
+        !socket ||
+        !socket.connected ||
+        pcRef.current !== pc ||
+        pc.signalingState === 'closed'
+      ) {
+        return false;
+      }
+      iceRestartAttemptedRef.current = true;
+      try {
+        const offer = await pc.createOffer({ iceRestart: true });
+        await pc.setLocalDescription(offer);
+        socket.emit('webrtc:signal', {
+          callId: currentCallId,
+          to: targetUserId,
+          signal: offer,
+        });
+        return true;
+      } catch (err) {
+        console.error('Error restarting ICE:', err);
+        return false;
+      }
+    };
+
     pc.oniceconnectionstatechange = () => {
       const state = pc.iceConnectionState;
 
@@ -219,13 +250,11 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
       if (state === 'disconnected') {
         // Temporary network blips often recover within a few seconds
         if (!iceDisconnectTimerRef.current) {
-          iceDisconnectTimerRef.current = setTimeout(() => {
+          iceDisconnectTimerRef.current = setTimeout(async () => {
             iceDisconnectTimerRef.current = null;
             if (pcRef.current === pc && pc.iceConnectionState === 'disconnected') {
-              if (!iceRestartAttemptedRef.current && typeof pc.restartIce === 'function') {
-                iceRestartAttemptedRef.current = true;
-                pc.restartIce();
-              } else {
+              const restarted = await triggerIceRestart();
+              if (!restarted && pcRef.current === pc && isCallerRef.current) {
                 toast.error('Call connection lost due to network interruption.');
                 endCallRef.current();
               }
@@ -236,109 +265,190 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
       }
 
       if (state === 'failed') {
-        if (!iceRestartAttemptedRef.current && typeof pc.restartIce === 'function') {
-          iceRestartAttemptedRef.current = true;
-          pc.restartIce();
-          return;
-        }
-        toast.error('Unable to establish peer media connection. Please check your network.');
-        endCallRef.current();
+        void (async () => {
+          const restarted = await triggerIceRestart();
+          if (restarted) return;
+          if (!isCallerRef.current) {
+            // Give the caller a moment to send an ICE-restart offer before giving up
+            await new Promise((r) => setTimeout(r, 3000));
+            if (
+              pcRef.current !== pc ||
+              pc.iceConnectionState === 'connected' ||
+              pc.iceConnectionState === 'completed' ||
+              pc.iceConnectionState === 'checking'
+            ) {
+              return;
+            }
+          }
+          toast.error('Unable to establish peer media connection. Please check your network.');
+          endCallRef.current();
+        })();
       }
     };
 
     return pc;
   }, [socket]);
 
-  // Acquire media stream
+  // Attach local tracks and ensure recvonly transceivers if camera/mic are busy (e.g. 2 browsers on 1 laptop)
+  const attachMediaToPeerConnection = useCallback(
+    (pc: RTCPeerConnection, stream: MediaStream | null, type: CallType) => {
+      const audioTracks = stream?.getAudioTracks() || [];
+      const videoTracks = stream?.getVideoTracks() || [];
+
+      audioTracks.forEach((track) => {
+        if (stream) pc.addTrack(track, stream);
+      });
+      if (audioTracks.length === 0) {
+        pc.addTransceiver('audio', { direction: 'recvonly' });
+      }
+
+      if (type === 'video') {
+        videoTracks.forEach((track) => {
+          if (stream) pc.addTrack(track, stream);
+        });
+        if (videoTracks.length === 0) {
+          pc.addTransceiver('video', { direction: 'recvonly' });
+        }
+      }
+    },
+    []
+  );
+
+  // Acquire media stream with automatic fallback when camera/mic is held by another browser on the same device
   const getMedia = useCallback(async (type: CallType): Promise<MediaStream | null> => {
-    try {
-      const constraints: MediaStreamConstraints = {
-        audio: true,
-        video: type === 'video' ? { width: { ideal: 1280 }, height: { ideal: 720 } } : false,
-      };
-      const stream = await navigator.mediaDevices.getUserMedia(constraints);
-      localStreamRef.current = stream;
-      setLocalStream(stream);
-      return stream;
-    } catch (err) {
-      console.error('Error accessing media devices:', err);
-      toast.error('Unable to access camera/microphone. Please check browser permissions.');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      toast.error('Camera/microphone API is unavailable in this browser context.');
       return null;
     }
+
+    if (type === 'video') {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          audio: true,
+          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+        });
+        localStreamRef.current = stream;
+        setLocalStream(stream);
+        setIsVideoOff(false);
+        setIsMuted(false);
+        return stream;
+      } catch (videoErr) {
+        console.warn('Video+audio acquisition failed, falling back to audio-only:', videoErr);
+        try {
+          const audioOnly = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+          localStreamRef.current = audioOnly;
+          setLocalStream(audioOnly);
+          setIsVideoOff(true);
+          setIsMuted(false);
+          toast.info('Camera unavailable (in use by another app or browser); connected with audio only.');
+          return audioOnly;
+        } catch (audioErr) {
+          console.warn('Audio-only fallback also failed, switching to listen-only mode:', audioErr);
+        }
+      }
+    } else {
+      try {
+        const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        localStreamRef.current = audioStream;
+        setLocalStream(audioStream);
+        setIsMuted(false);
+        return audioStream;
+      } catch (audioErr) {
+        console.warn('Microphone acquisition failed, switching to listen-only mode:', audioErr);
+      }
+    }
+
+    // Receive-only empty MediaStream prevents auto-declining when two browsers share one laptop's busy devices
+    const emptyStream = new MediaStream();
+    localStreamRef.current = emptyStream;
+    setLocalStream(emptyStream);
+    setIsMuted(true);
+    setIsVideoOff(true);
+    toast.info('Camera/microphone busy or denied — connected in listen-only mode.');
+    return emptyStream;
   }, []);
 
   // 1. Start outgoing call (pre-acquire media so offer starts immediately once accepted)
-  const startCall = useCallback(async (receiverId: string, type: CallType = 'video'): Promise<{ success: boolean; error?: string }> => {
-    if (!socket || !socket.connected || !currentUserId) {
-      toast.error('Connection to call server lost. Reconnecting...');
-      return { success: false, error: 'Socket not connected' };
-    }
-    if (callStateRef.current !== 'idle' || isBusyTransitionRef.current) {
-      toast.error('You are already on a call or ringing');
-      return { success: false, error: 'Already on a call' };
-    }
-
-    isBusyTransitionRef.current = true;
-
-    // Acquire camera/mic before ringing the other user so denial fails fast & accept->offer has zero media delay
-    const stream = await getMedia(type);
-    if (!stream) {
-      isBusyTransitionRef.current = false;
-      return { success: false, error: 'Unable to access camera/microphone' };
-    }
-
-    // If an incoming call arrived while browser permission dialog was open, abort cleanly
-    if (callStateRef.current !== 'idle') {
-      stream.getTracks().forEach((track) => track.stop());
-      if (localStreamRef.current === stream) {
-        localStreamRef.current = null;
-        setLocalStream(null);
+  const startCall = useCallback(
+    async (
+      receiverId: string,
+      type: CallType = 'video',
+      receiverName?: string
+    ): Promise<{ success: boolean; error?: string }> => {
+      if (!socket || !socket.connected || !currentUserId) {
+        toast.error('Connection to call server lost. Reconnecting...');
+        return { success: false, error: 'Socket not connected' };
       }
+      if (callStateRef.current !== 'idle' || isBusyTransitionRef.current) {
+        toast.error('You are already on a call or ringing');
+        return { success: false, error: 'Already on a call' };
+      }
+
+      isBusyTransitionRef.current = true;
+
+      // Acquire camera/mic before ringing the other user so accept->offer has zero media delay
+      const stream = await getMedia(type);
+      if (!stream) {
+        isBusyTransitionRef.current = false;
+        return { success: false, error: 'Unable to access media devices' };
+      }
+
+      // If an incoming call arrived while browser permission dialog was open, abort cleanly
+      if (callStateRef.current !== 'idle') {
+        stream.getTracks().forEach((track) => track.stop());
+        if (localStreamRef.current === stream) {
+          localStreamRef.current = null;
+          setLocalStream(null);
+        }
+        isBusyTransitionRef.current = false;
+        return { success: false, error: 'Already on a call' };
+      }
+
+      isCallerRef.current = true;
+      callTypeRef.current = type;
+      otherUserIdRef.current = receiverId;
+      callStateRef.current = 'calling';
+
+      setCallType(type);
+      setOtherUserId(receiverId);
+      setPeerName(receiverName || '');
+      setCallState('calling');
       isBusyTransitionRef.current = false;
-      return { success: false, error: 'Already on a call' };
-    }
 
-    callTypeRef.current = type;
-    otherUserIdRef.current = receiverId;
-    callStateRef.current = 'calling';
-
-    setCallType(type);
-    setOtherUserId(receiverId);
-    setCallState('calling');
-    isBusyTransitionRef.current = false;
-
-    return new Promise((resolve) => {
-      let settled = false;
-      const inviteTimeout = setTimeout(() => {
-        if (settled) return;
-        settled = true;
-        toast.error('Call request timed out. Please try again.');
-        cleanupCall();
-        resolve({ success: false, error: 'Call request timed out' });
-      }, 10000);
-
-      socket.emit(
-        'call:invite',
-        { receiverId, callType: type },
-        (res: { success: boolean; callId?: string; error?: string }) => {
+      return new Promise((resolve) => {
+        let settled = false;
+        const inviteTimeout = setTimeout(() => {
           if (settled) return;
           settled = true;
-          clearTimeout(inviteTimeout);
+          toast.error('Call request timed out. Please try again.');
+          cleanupCall();
+          resolve({ success: false, error: 'Call request timed out' });
+        }, 10000);
 
-          if (!res || !res.success || !res.callId) {
-            const err = res?.error || 'Unable to place call';
-            toast.error(err);
-            cleanupCall();
-            resolve({ success: false, error: err });
-            return;
+        socket.emit(
+          'call:invite',
+          { receiverId, callType: type },
+          (res: { success: boolean; callId?: string; error?: string }) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(inviteTimeout);
+
+            if (!res || !res.success || !res.callId) {
+              const err = res?.error || 'Unable to place call';
+              toast.error(err);
+              cleanupCall();
+              resolve({ success: false, error: err });
+              return;
+            }
+            activeCallIdRef.current = res.callId;
+            setActiveCallId(res.callId);
+            resolve({ success: true });
           }
-          activeCallIdRef.current = res.callId;
-          setActiveCallId(res.callId);
-          resolve({ success: true });
-        }
-      );
-    });
-  }, [socket, currentUserId, getMedia, cleanupCall]);
+        );
+      });
+    },
+    [socket, currentUserId, getMedia, cleanupCall]
+  );
 
   // 2. Decline incoming call
   const declineCall = useCallback(() => {
@@ -369,10 +479,9 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
     }
 
     const pc = createPeerConnection(incoming.callerId, incoming.callId);
-    stream.getTracks().forEach((track) => {
-      pc.addTrack(track, stream);
-    });
+    attachMediaToPeerConnection(pc, stream, incoming.callType);
 
+    isCallerRef.current = false;
     callTypeRef.current = incoming.callType;
     otherUserIdRef.current = incoming.callerId;
     activeCallIdRef.current = incoming.callId;
@@ -383,12 +492,13 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
     setCallDuration(0);
     setCallType(incoming.callType);
     setOtherUserId(incoming.callerId);
+    setPeerName(incoming.callerName || '');
     setActiveCallId(incoming.callId);
     setCallState('connected');
     setIncomingCall(null);
 
     socket.emit('call:accept', { callId: incoming.callId });
-  }, [socket, incomingCall, getMedia, createPeerConnection, declineCall]);
+  }, [socket, incomingCall, getMedia, createPeerConnection, attachMediaToPeerConnection, declineCall]);
 
   // 4. End active or ringing call
   const endCall = useCallback(() => {
@@ -410,8 +520,10 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
       if (audioTrack) {
         audioTrack.enabled = !audioTrack.enabled;
         setIsMuted(!audioTrack.enabled);
+        return;
       }
     }
+    toast.info('No active microphone available.');
   }, []);
 
   // 6. Toggle Video Off
@@ -421,22 +533,26 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
       if (videoTrack) {
         videoTrack.enabled = !videoTrack.enabled;
         setIsVideoOff(!videoTrack.enabled);
+        return;
       }
     }
+    toast.info('Camera is not active on this device/browser.');
   }, []);
 
   // Keep latest callbacks in refs so socket listeners bind once per socket and never drop signals during state changes
   const getMediaRef = useRef(getMedia);
   const createPeerConnectionRef = useRef(createPeerConnection);
+  const attachMediaRef = useRef(attachMediaToPeerConnection);
   const cleanupCallRef = useRef(cleanupCall);
   const drainCandidatesRef = useRef(drainPendingCandidates);
 
   useEffect(() => {
     getMediaRef.current = getMedia;
     createPeerConnectionRef.current = createPeerConnection;
+    attachMediaRef.current = attachMediaToPeerConnection;
     cleanupCallRef.current = cleanupCall;
     drainCandidatesRef.current = drainPendingCandidates;
-  }, [getMedia, createPeerConnection, cleanupCall, drainPendingCandidates]);
+  }, [getMedia, createPeerConnection, attachMediaToPeerConnection, cleanupCall, drainPendingCandidates]);
 
   // Socket event listeners (stable across callState transitions)
   useEffect(() => {
@@ -458,6 +574,7 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
       setCallType(data.callType);
       setActiveCallId(data.callId);
       setOtherUserId(data.callerId);
+      setPeerName(data.callerName || '');
       setCallState('ringing');
     };
 
@@ -474,9 +591,7 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
       }
 
       const pc = createPeerConnectionRef.current(targetUserId, data.callId);
-      stream.getTracks().forEach((track) => {
-        pc.addTrack(track, stream);
-      });
+      attachMediaRef.current(pc, stream, callTypeRef.current);
 
       callStateRef.current = 'connected';
       setCallState('connected');
@@ -526,9 +641,7 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
         if (!currentPc || currentPc.signalingState === 'closed') {
           const stream = localStreamRef.current || (await getMediaRef.current(callTypeRef.current));
           currentPc = createPeerConnectionRef.current(data.from, data.callId || activeCallIdRef.current || '');
-          if (stream) {
-            stream.getTracks().forEach((track) => currentPc?.addTrack(track, stream));
-          }
+          attachMediaRef.current(currentPc, stream, callTypeRef.current);
         }
 
         try {
@@ -605,6 +718,7 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
     callState,
     activeCallId,
     otherUserId,
+    peerName,
     callType,
     incomingCall,
     callDuration,

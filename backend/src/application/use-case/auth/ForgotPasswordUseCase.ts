@@ -4,6 +4,7 @@ import type { IOtpService } from "@application/interfaces/services/IOtpServices"
 import type { IOtpRepository } from "@application/interfaces/repository/IOtpRepository";
 import type { IMailService } from "@application/interfaces/services/IMailServices";
 import type { IForgotPasswordUseCase } from "@application/interfaces/use-case/auth/IForgotPasswordUseCase";
+import { ApplicationError } from "@application/errors/AppError";
 
 export class ForgotPasswordUseCase implements IForgotPasswordUseCase {
     constructor(
@@ -44,8 +45,12 @@ export class ForgotPasswordUseCase implements IForgotPasswordUseCase {
             await this._mailService.sendOtpEmail(cleanedEmail, otpCode);
         } catch (mailError: unknown) {
             await this._otpRepo.deleteByEmail(cleanedEmail);
+            if (mailError instanceof ApplicationError) {
+                throw mailError;
+            }
             const errorMsg = mailError instanceof Error ? mailError.message : "Failed to deliver email";
-            throw new Error(`Failed to send password reset email: ${errorMsg}. Please try again later.`);
+            console.error("[ForgotPassword] Mail delivery failed:", errorMsg);
+            throw new ApplicationError("Unable to send password reset email right now. Please try again later.", 502);
         }
 
         return {

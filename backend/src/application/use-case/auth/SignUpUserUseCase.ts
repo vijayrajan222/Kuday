@@ -6,6 +6,7 @@ import type { IHashingService } from "@application/interfaces/services/IhashingS
 import type { IMailService } from "@application/interfaces/services/IMailServices";
 import type { IOtpService } from "@application/interfaces/services/IOtpServices";
 import type { ISignUpUserUsercase } from "@application/interfaces/use-case/auth/ISignUpUserUsecase";
+import { ApplicationError } from "@application/errors/AppError";
 
 export class SignUpUserUseCase implements ISignUpUserUsercase {
     constructor(
@@ -78,8 +79,12 @@ export class SignUpUserUseCase implements ISignUpUserUsercase {
         try {
             await this._mailService.sendOtpEmail(cleanedEmail, otpCode);
         } catch (mailError: unknown) {
+            if (mailError instanceof ApplicationError) {
+                throw mailError;
+            }
             const errorMsg = mailError instanceof Error ? mailError.message : "Failed to deliver email";
-            throw new Error(`Failed to send verification email: ${errorMsg}. Please try again or check your email address.`);
+            console.error("[SignUp] Mail delivery failed:", errorMsg);
+            throw new ApplicationError("Unable to send verification email right now. Please try again later.", 502);
         }
 
         // 8. Return result DTO

@@ -21,15 +21,12 @@ import {
   PhoneMissed,
   PhoneOff,
   Video,
-  VideoOff,
-  Mic,
-  MicOff,
   Crown,
   ShieldAlert,
 } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useSocket } from '@/context/SocketContext';
-import { useCall } from '@/hooks/useCall';
+import { useCallContext } from '@/context/CallContext';
 import { chatService } from '@/services/chatService';
 import { paymentService } from '@/services/paymentService';
 import { visitService } from '@/services/visitService';
@@ -57,37 +54,7 @@ export default function MessagesPage() {
     refreshUnreadCount,
   } = useSocket();
 
-  const {
-    callState,
-    incomingCall,
-    callDuration,
-    callType: activeCallType,
-    isMuted,
-    isVideoOff,
-    localStream,
-    remoteStream,
-    startCall,
-    acceptCall,
-    declineCall,
-    endCall,
-    toggleMute,
-    toggleVideo,
-  } = useCall(socket, user?.id);
-
-  const localVideoRef = useRef<HTMLVideoElement | null>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
-
-  useEffect(() => {
-    if (localVideoRef.current && localStream) {
-      localVideoRef.current.srcObject = localStream;
-    }
-  }, [localStream]);
-
-  useEffect(() => {
-    if (remoteVideoRef.current && remoteStream) {
-      remoteVideoRef.current.srcObject = remoteStream;
-    }
-  }, [remoteStream]);
+  const { callState, startCall } = useCallContext();
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
@@ -160,7 +127,8 @@ export default function MessagesPage() {
       return;
     }
 
-    const res = await startCall(recipient.id, type);
+    const peerFullName = `${recipient.firstName || ''} ${recipient.lastName || ''}`.trim();
+    const res = await startCall(recipient.id, type, peerFullName);
     if (!res.success && res.error && res.error.toLowerCase().includes('premium')) {
       if (conversationHost.isMe) {
         setShowUpgradeModal(true);
@@ -1354,174 +1322,6 @@ export default function MessagesPage() {
           </div>
         </div>
       )}
-      {/* Incoming Call Modal */}
-      {incomingCall && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-5 shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95">
-            <div className="relative mx-auto w-20 h-20">
-              <div className="absolute inset-0 rounded-full bg-emerald-400 animate-ping opacity-25" />
-              <div className="relative w-20 h-20 rounded-full bg-slate-900 text-white flex items-center justify-center text-2xl font-bold border-4 border-white shadow-lg">
-                {incomingCall.callerName ? (
-                  incomingCall.callerName.charAt(0).toUpperCase()
-                ) : incomingCall.callType === 'video' ? (
-                  <Video className="h-8 w-8" />
-                ) : (
-                  <Phone className="h-8 w-8" />
-                )}
-              </div>
-            </div>
-
-            <div>
-              <h3 className="text-lg font-bold text-slate-900">
-                {incomingCall.callerName || 'Incoming Call'}
-              </h3>
-              <p className="text-xs text-slate-500 mt-1 flex items-center justify-center gap-1.5">
-                {incomingCall.callType === 'video' ? (
-                  <>
-                    <Video className="h-3.5 w-3.5 text-indigo-500" /> Incoming Video Call...
-                  </>
-                ) : (
-                  <>
-                    <Phone className="h-3.5 w-3.5 text-emerald-500" /> Incoming Audio Call...
-                  </>
-                )}
-              </p>
-            </div>
-
-            <div className="flex items-center justify-center gap-4 pt-2">
-              <button
-                type="button"
-                onClick={declineCall}
-                className="flex-1 py-3 px-4 rounded-2xl bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold text-xs flex items-center justify-center gap-2 border border-rose-200 transition-colors cursor-pointer"
-              >
-                <PhoneOff className="h-4 w-4" /> Decline
-              </button>
-              <button
-                type="button"
-                onClick={acceptCall}
-                className="flex-1 py-3 px-4 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition-all cursor-pointer"
-              >
-                <Phone className="h-4 w-4" /> Accept
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Active Call Modal / Screen */}
-      {(callState === 'calling' || callState === 'connected') && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md">
-          <div className="relative w-full max-w-4xl h-[85vh] max-h-[720px] bg-slate-950 rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-slate-800">
-            {/* Top Bar with info & duration */}
-            <div className="absolute top-0 inset-x-0 z-20 p-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent flex items-center justify-between text-white">
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-sm">
-                  {recipient?.firstName || 'Call'}
-                </span>
-                <span className="text-xs text-slate-300">
-                  {callState === 'calling'
-                    ? 'Calling / Ringing...'
-                    : `${Math.floor(callDuration / 60)}:${(callDuration % 60).toString().padStart(2, '0')}`}
-                </span>
-              </div>
-              <div className="text-xs px-2.5 py-1 rounded-full bg-white/10 backdrop-blur font-mono">
-                {activeCallType === 'video' ? 'WebRTC Video' : 'WebRTC Audio'}
-              </div>
-            </div>
-
-            {/* Main Screen (Remote Video or Audio Avatar) */}
-            <div className="flex-1 relative flex items-center justify-center bg-slate-900">
-              {activeCallType === 'video' && remoteStream ? (
-                <video
-                  ref={remoteVideoRef}
-                  autoPlay
-                  playsInline
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center space-y-4 text-center">
-                  <div className="relative">
-                    <div className="w-24 h-24 rounded-full bg-slate-800 border-4 border-slate-700 flex items-center justify-center text-white text-3xl font-bold shadow-xl">
-                      {recipient?.firstName?.charAt(0).toUpperCase() || 'U'}
-                    </div>
-                    {callState === 'connected' && (
-                      <div className="absolute -inset-2 rounded-full border-2 border-emerald-500 animate-pulse pointer-events-none" />
-                    )}
-                  </div>
-                  <div>
-                    <p className="text-white font-bold text-lg">
-                      {recipient?.firstName} {recipient?.lastName || ''}
-                    </p>
-                    <p className="text-slate-400 text-xs mt-1">
-                      {callState === 'calling' ? 'Calling...' : 'Connected'}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Local PIP Video */}
-              {activeCallType === 'video' && (
-                <div className="absolute bottom-20 right-4 w-32 sm:w-48 aspect-video bg-black rounded-2xl overflow-hidden border-2 border-white/20 shadow-2xl z-20">
-                  {localStream && !isVideoOff ? (
-                    <video
-                      ref={localVideoRef}
-                      autoPlay
-                      playsInline
-                      muted
-                      className="w-full h-full object-cover -scale-x-100"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-slate-800 text-slate-400 text-xs">
-                      <VideoOff className="h-6 w-6" />
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Bottom Controls Bar */}
-            <div className="relative z-20 p-4 bg-gradient-to-t from-black/90 to-transparent flex items-center justify-center gap-4">
-              {/* Mute button */}
-              <button
-                type="button"
-                onClick={toggleMute}
-                className={`p-3.5 rounded-full transition-all cursor-pointer ${
-                  isMuted ? 'bg-rose-500 text-white' : 'bg-white/15 text-white hover:bg-white/25'
-                }`}
-                title={isMuted ? 'Unmute Mic' : 'Mute Mic'}
-              >
-                {isMuted ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}
-              </button>
-
-              {/* Video toggle button */}
-              {activeCallType === 'video' && (
-                <button
-                  type="button"
-                  onClick={toggleVideo}
-                  className={`p-3.5 rounded-full transition-all cursor-pointer ${
-                    isVideoOff ? 'bg-rose-500 text-white' : 'bg-white/15 text-white hover:bg-white/25'
-                  }`}
-                  title={isVideoOff ? 'Turn Video On' : 'Turn Video Off'}
-                >
-                  {isVideoOff ? <VideoOff className="h-5 w-5" /> : <Video className="h-5 w-5" />}
-                </button>
-              )}
-
-              {/* End Call button */}
-              <button
-                type="button"
-                onClick={endCall}
-                className="p-3.5 px-6 rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs flex items-center gap-2 shadow-lg shadow-rose-600/30 transition-all cursor-pointer"
-                title="End Call"
-              >
-                <PhoneOff className="h-5 w-5" />
-                <span>End</span>
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Premium Upgrade Prompt Modal */}
       {showUpgradeModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
