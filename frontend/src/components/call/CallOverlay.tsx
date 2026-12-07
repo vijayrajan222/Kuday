@@ -151,9 +151,9 @@ export function CallOverlay({
       {/* Active Call Screen (Caller & Receiver) */}
       {(callState === 'calling' || callState === 'connected') && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-6 bg-black/90 backdrop-blur-md">
-          <div className="relative w-full max-w-4xl h-[100dvh] sm:h-[85vh] sm:max-h-[720px] bg-slate-950 rounded-none sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col border-0 sm:border sm:border-slate-800">
+          <div className="relative w-full h-full sm:max-w-4xl sm:h-[85vh] sm:max-h-[720px] bg-slate-950 rounded-none sm:rounded-3xl overflow-hidden shadow-2xl grid grid-rows-[minmax(0,1fr)_auto] border-0 sm:border sm:border-slate-800 isolate">
             {/* Top Bar with peer name & call duration */}
-            <div className="absolute top-0 inset-x-0 z-20 p-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent flex items-center justify-between text-white">
+            <div className="absolute top-0 inset-x-0 z-30 p-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent flex items-center justify-between text-white pointer-events-none">
               <div className="flex items-center gap-2">
                 <span className="font-bold text-sm">{displayName}</span>
                 <span className="text-xs text-slate-300">
@@ -167,14 +167,14 @@ export function CallOverlay({
               </div>
             </div>
 
-            {/* Main Screen (Remote Video uncropped with object-contain, or Avatar) */}
-            <div className="flex-1 min-h-0 relative flex items-center justify-center bg-black overflow-hidden">
+            {/* Main Screen (Row 1: Video is absolute inset-0 so intrinsic video dimensions never push controls) */}
+            <div className="relative min-h-0 w-full h-full flex items-center justify-center bg-black overflow-hidden">
               {callType === 'video' && hasRemoteVideo ? (
                 <video
                   ref={attachRemoteVideo}
                   autoPlay
                   playsInline
-                  className="w-full h-full object-contain bg-black"
+                  className="absolute inset-0 w-full h-full object-contain bg-black"
                 />
               ) : (
                 <>
@@ -202,7 +202,7 @@ export function CallOverlay({
 
               {/* WhatsApp-style Self-Preview PIP Box (adapts to mobile portrait or desktop landscape without cropping) */}
               {callType === 'video' && (
-                <div className="absolute bottom-4 right-4 max-w-[132px] sm:max-w-[200px] min-w-[96px] min-h-[72px] bg-slate-900 rounded-2xl overflow-hidden border-2 border-white/25 shadow-2xl z-20 flex items-center justify-center">
+                <div className="absolute bottom-3 right-3 max-w-[132px] sm:max-w-[200px] min-w-[96px] min-h-[72px] bg-slate-900 rounded-2xl overflow-hidden border-2 border-white/25 shadow-2xl z-20 flex items-center justify-center">
                   {hasLocalVideo && !isVideoOff ? (
                     <>
                       <video
@@ -210,7 +210,7 @@ export function CallOverlay({
                         autoPlay
                         playsInline
                         muted
-                        className="block max-h-[175px] sm:max-h-[150px] w-auto h-auto max-w-full object-contain -scale-x-100"
+                        className="block max-h-[160px] sm:max-h-[150px] w-auto h-auto max-w-full object-contain -scale-x-100"
                       />
                       <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/60 text-[10px] font-medium text-white">
                         You
@@ -226,8 +226,8 @@ export function CallOverlay({
               )}
             </div>
 
-            {/* Bottom Controls Bar: Mute, Video Off, Hangup on both caller & receiver screens */}
-            <div className="relative z-20 px-4 py-4 pb-6 sm:pb-4 bg-slate-950/95 border-t border-slate-800/80 flex items-center justify-center gap-4 shrink-0">
+            {/* Bottom Controls Bar (Row 2: always pinned above safe-area and GPU-composited above video) */}
+            <div className="relative z-30 px-4 py-3.5 pb-[max(1rem,env(safe-area-inset-bottom))] bg-slate-950/95 border-t border-slate-800/80 flex items-center justify-center gap-4 [transform:translateZ(0)]">
               <button
                 type="button"
                 onClick={toggleMute}
