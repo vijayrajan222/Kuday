@@ -89,7 +89,9 @@ export const agreementService = {
 
   async createPaymentOrder(id: string): Promise<AgreementPaymentOrderResponse> {
     const res = await api.post<{ success: boolean; data: AgreementPaymentOrderResponse }>(
-      API_ENDPOINTS.AGREEMENT.CREATE_PAYMENT_ORDER(id)
+      API_ENDPOINTS.AGREEMENT.CREATE_PAYMENT_ORDER(id),
+      undefined,
+      { timeout: 45_000 }
     );
     return res.data.data;
   },
@@ -100,7 +102,8 @@ export const agreementService = {
   ): Promise<Agreement> {
     const res = await api.post<{ success: boolean; data: Agreement }>(
       API_ENDPOINTS.AGREEMENT.VERIFY_PAYMENT(id),
-      payload
+      payload,
+      { timeout: 45_000 }
     );
     return res.data.data;
   },

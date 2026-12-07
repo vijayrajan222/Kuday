@@ -28,13 +28,7 @@ export class StartCallUseCase implements IStartCallUseCase {
             throw new ValidationError("Cannot initiate a call with yourself");
         }
 
-        // 1. Connection check: Only users with accepted connection request can call
-        const acceptedConn = await this.interestRepository.findAcceptedBetween(callerId, receiverId);
-        if (!acceptedConn) {
-            throw new ForbiddenError("Calls are only allowed between users with an accepted connection request");
-        }
-
-        // 2. Reject if either user is already on a call
+        // 1. Fast in-memory check: Reject if either user is already on a call
         if (this.callSessionStore.isUserInCall(callerId)) {
             throw new ConflictError("You are already active on another call");
         }
@@ -43,15 +37,22 @@ export class StartCallUseCase implements IStartCallUseCase {
             throw new ConflictError("The user is currently busy on another call");
         }
 
-        // 3. Premium Host check: A call is allowed only if the host in the conversation has an active, non-expired premium subscription, whether the host is the caller or the receiver.
-        const [caller, receiver] = await Promise.all([
+        // 2. Fetch connection and both user profiles in parallel to minimize latency
+        const [acceptedConn, caller, receiver] = await Promise.all([
+            this.interestRepository.findAcceptedBetween(callerId, receiverId),
             this.userRepository.findById(callerId),
             this.userRepository.findById(receiverId),
         ]);
 
+        if (!acceptedConn) {
+            throw new ForbiddenError("Calls are only allowed between users with an accepted connection request");
+        }
+
         if (!caller || !receiver) {
             throw new NotFoundError("User not found");
         }
+
+        // 3. Premium Host check: A call is allowed only if the host in the conversation has an active, non-expired premium subscription, whether the host is the caller or the receiver.
 
         const callerIsHost = caller.role === "host";
         const receiverIsHost = receiver.role === "host";

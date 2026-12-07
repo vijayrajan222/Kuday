@@ -60,6 +60,7 @@ export default function MembershipPage() {
   };
 
   useEffect(() => {
+    void loadRazorpayScript();
     if (user?.role === 'host') {
       loadData();
     }
@@ -67,6 +68,7 @@ export default function MembershipPage() {
 
   // Initiate Razorpay Checkout Flow
   const handleSubscribe = async (plan: Plan) => {
+    if (processingPlanId) return;
     if (!user) {
       toast.error('Please sign in to subscribe.');
       navigate(ROUTES.LOGIN);
@@ -85,15 +87,15 @@ export default function MembershipPage() {
 
     try {
       setProcessingPlanId(plan.id);
-      const isScriptLoaded = await loadRazorpayScript();
+      const [isScriptLoaded, orderData] = await Promise.all([
+        loadRazorpayScript(),
+        paymentService.createOrder(plan.id),
+      ]);
       if (!isScriptLoaded) {
         toast.error('Razorpay SDK failed to load. Check your internet connection.');
         setProcessingPlanId(null);
         return;
       }
-
-      // 1. Create server-side order with plan price
-      const orderData = await paymentService.createOrder(plan.id);
 
       // 2. Open Razorpay Checkout modal
       const options = {

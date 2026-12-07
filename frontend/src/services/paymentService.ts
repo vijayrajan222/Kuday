@@ -15,22 +15,49 @@ declare global {
   }
 }
 
+const RAZORPAY_SCRIPT_SRC = 'https://checkout.razorpay.com/v1/checkout.js';
+const PAYMENT_TIMEOUT_MS = 45_000;
+let razorpayScriptPromise: Promise<boolean> | null = null;
+
 /**
- * Dynamically loads Razorpay checkout.js script into the document head.
+ * Dynamically loads Razorpay checkout.js script into the document body (deduplicated & timeout-guarded).
  */
 export function loadRazorpayScript(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if (window.Razorpay) {
-      resolve(true);
-      return;
+  if (window.Razorpay) {
+    return Promise.resolve(true);
+  }
+  if (razorpayScriptPromise) {
+    return razorpayScriptPromise;
+  }
+
+  razorpayScriptPromise = new Promise<boolean>((resolve) => {
+    const existingScript = document.querySelector<HTMLScriptElement>(`script[src="${RAZORPAY_SCRIPT_SRC}"]`);
+    if (existingScript) {
+      existingScript.remove();
     }
+
     const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.src = RAZORPAY_SCRIPT_SRC;
     script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
+
+    let settled = false;
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (!ok) {
+        razorpayScriptPromise = null;
+      }
+      resolve(ok);
+    };
+
+    const timer = window.setTimeout(() => finish(false), 12_000);
+    script.onload = () => finish(Boolean(window.Razorpay));
+    script.onerror = () => finish(false);
     document.body.appendChild(script);
   });
+
+  return razorpayScriptPromise;
 }
 
 export const paymentService = {
@@ -45,10 +72,11 @@ export const paymentService = {
   },
 
   async createOrder(planId: string, idempotencyKey?: string): Promise<CreateOrderResponse> {
-    const res = await api.post(API_ENDPOINTS.PAYMENT.CREATE_ORDER, {
-      planId,
-      idempotencyKey,
-    });
+    const res = await api.post(
+      API_ENDPOINTS.PAYMENT.CREATE_ORDER,
+      { planId, idempotencyKey },
+      { timeout: PAYMENT_TIMEOUT_MS }
+    );
     return res.data.data;
   },
 
@@ -59,7 +87,9 @@ export const paymentService = {
     status: string;
     subscription?: Subscription;
   }> {
-    const res = await api.post(API_ENDPOINTS.PAYMENT.VERIFY, payload);
+    const res = await api.post(API_ENDPOINTS.PAYMENT.VERIFY, payload, {
+      timeout: PAYMENT_TIMEOUT_MS,
+    });
     return res.data.data;
   },
 
@@ -79,7 +109,8 @@ export const paymentService = {
   }> {
     const res = await api.post(
       API_ENDPOINTS.PAYMENT.REFUND_SUBSCRIPTION(subscriptionId),
-      { cancellationReason }
+      { cancellationReason },
+      { timeout: PAYMENT_TIMEOUT_MS }
     );
     return res.data.data;
   },
@@ -95,13 +126,18 @@ export const paymentService = {
   }> {
     const res = await api.post(
       API_ENDPOINTS.PAYMENT.REFUND_SUBSCRIPTION(subscriptionId),
-      { cancellationReason: reason }
+      { cancellationReason: reason },
+      { timeout: PAYMENT_TIMEOUT_MS }
     );
     return res.data.data;
   },
 
   async retryRefund(subscriptionId: string): Promise<Subscription> {
-    const res = await api.post(API_ENDPOINTS.PAYMENT.RETRY_REFUND(subscriptionId));
+    const res = await api.post(
+      API_ENDPOINTS.PAYMENT.RETRY_REFUND(subscriptionId),
+      undefined,
+      { timeout: PAYMENT_TIMEOUT_MS }
+    );
     return res.data.data;
   },
 
@@ -111,7 +147,11 @@ export const paymentService = {
   },
 
   async payWithWallet(planId: string): Promise<Subscription> {
-    const res = await api.post(API_ENDPOINTS.PAYMENT.PAY_WITH_WALLET, { planId });
+    const res = await api.post(
+      API_ENDPOINTS.PAYMENT.PAY_WITH_WALLET,
+      { planId },
+      { timeout: PAYMENT_TIMEOUT_MS }
+    );
     return res.data.data;
   },
 
@@ -124,10 +164,11 @@ export const paymentService = {
     currency: string;
     keyId: string;
   }> {
-    const res = await api.post(API_ENDPOINTS.PAYMENT.CREATE_TOPUP_ORDER, {
-      amountPaise,
-      idempotencyKey,
-    });
+    const res = await api.post(
+      API_ENDPOINTS.PAYMENT.CREATE_TOPUP_ORDER,
+      { amountPaise, idempotencyKey },
+      { timeout: PAYMENT_TIMEOUT_MS }
+    );
     return res.data.data;
   },
 };

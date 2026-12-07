@@ -28,8 +28,20 @@ export class CreateOrderUseCase implements ICreateOrderUseCase {
     ) {}
 
     async execute(input: CreateOrderInput): Promise<CreateOrderOutput> {
-        // 1. Validate User
-        const user = await this.userRepo.findById(input.userId);
+        // 1. Run independent validation & pricing reads in parallel to reduce DB latency
+        const [user, activeSub, plan, existingPayment, activeOffer] = await Promise.all([
+            this.userRepo.findById(input.userId),
+            this.subRepo.findActiveByUserId(input.userId),
+            this.planRepo.findById(input.planId),
+            input.idempotencyKey
+                ? this.paymentRepo.findByIdempotencyKey(input.idempotencyKey)
+                : Promise.resolve(null),
+            this.offerRepo
+                ? this.offerRepo.findActiveOfferFor("premium")
+                : Promise.resolve(null),
+        ]);
+
+        // 2. Validate User
         if (!user) {
             throw new NotFoundError("User not found");
         }
@@ -42,16 +54,14 @@ export class CreateOrderUseCase implements ICreateOrderUseCase {
             throw new ForbiddenError("Only users currently in the host role can purchase premium membership");
         }
 
-        // 2. Rule 5: A host with an active premium cannot buy another one.
-        const activeSub = await this.subRepo.findActiveByUserId(input.userId);
+        // Rule 5: A host with an active premium cannot buy another one.
         if (activeSub && activeSub.status === "active" && activeSub.endDate && activeSub.endDate > new Date()) {
             throw new ValidationError(
                 `You already have an active premium membership until ${activeSub.endDate.toLocaleDateString()}`
             );
         }
 
-        // 3. Fetch Plan (NEVER trust frontend price/amount)
-        const plan = await this.planRepo.findById(input.planId);
+        // 3. Validate Plan (NEVER trust frontend price/amount)
         if (!plan || !plan.isActive) {
             throw new ValidationError("Selected membership plan is invalid or no longer active");
         }
@@ -60,35 +70,29 @@ export class CreateOrderUseCase implements ICreateOrderUseCase {
         }
 
         // 4. Idempotency Check
-        if (input.idempotencyKey) {
-            const existingPayment = await this.paymentRepo.findByIdempotencyKey(input.idempotencyKey);
-            if (existingPayment && existingPayment.userId === input.userId) {
-                console.log(`[Payment] Reusing existing order for idempotencyKey: ${input.idempotencyKey}`);
-                return {
-                    orderId: existingPayment.razorpayOrderId,
-                    amount: existingPayment.amount,
-                    currency: existingPayment.currency || "INR",
-                    keyId: this.razorpayService.getKeyId(),
-                    plan: {
-                        id: plan.id,
-                        name: plan.name,
-                        price: plan.price,
-                        durationDays: plan.durationDays,
-                    },
-                };
-            }
+        if (existingPayment && existingPayment.userId === input.userId) {
+            console.log(`[Payment] Reusing existing order for idempotencyKey: ${input.idempotencyKey}`);
+            return {
+                orderId: existingPayment.razorpayOrderId,
+                amount: existingPayment.amount,
+                currency: existingPayment.currency || "INR",
+                keyId: this.razorpayService.getKeyId(),
+                plan: {
+                    id: plan.id,
+                    name: plan.name,
+                    price: plan.price,
+                    durationDays: plan.durationDays,
+                },
+            };
         }
 
         // 5. Calculate final price considering active offers
         let finalPrice = plan.price;
-        if (this.offerRepo) {
-            const activeOffer = await this.offerRepo.findActiveOfferFor("premium");
-            if (activeOffer) {
-                finalPrice = Math.round(plan.price * (1 - activeOffer.discountPercentage / 100));
-                console.log(
-                    `[Payment] Applied offer "${activeOffer.name}" (${activeOffer.discountPercentage}% off). Original: ${plan.price}, Final: ${finalPrice} paise`
-                );
-            }
+        if (activeOffer) {
+            finalPrice = Math.round(plan.price * (1 - activeOffer.discountPercentage / 100));
+            console.log(
+                `[Payment] Applied offer "${activeOffer.name}" (${activeOffer.discountPercentage}% off). Original: ${plan.price}, Final: ${finalPrice} paise`
+            );
         }
 
         // 6. Create Razorpay Order

@@ -1,4 +1,4 @@
-name: Kudai CI Pipeline
+name: Kudai CI/CD Pipeline
 
 on:
   push:
@@ -75,38 +75,154 @@ jobs:
           VITE_GOOGLE_CLIENT_ID: ci-placeholder-client-id
         run: npm run build
 
-  docker-verify:
-    name: Verify Docker Images Build
+  build-and-push:
+    name: Build & Push Docker Images
     runs-on: ubuntu-latest
     needs: [backend-ci, frontend-ci]
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      pushed: ${{ steps.config.outputs.push }}
+      repo_lower: ${{ steps.config.outputs.repo_lower }}
+      image_tag: ${{ github.sha }}
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Configure image tags & build args
+        id: config
+        env:
+          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
+          VITE_SOCKET_URL: ${{ secrets.VITE_SOCKET_URL }}
+          VITE_GOOGLE_CLIENT_ID: ${{ secrets.VITE_GOOGLE_CLIENT_ID }}
+          VITE_TURN_URL: ${{ secrets.VITE_TURN_URL }}
+          VITE_TURN_USERNAME: ${{ secrets.VITE_TURN_USERNAME }}
+          VITE_TURN_CREDENTIAL: ${{ secrets.VITE_TURN_CREDENTIAL }}
+        run: |
+          REPO_LOWER="$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          echo "repo_lower=${REPO_LOWER}" >> "$GITHUB_OUTPUT"
+
+          if [ "${{ github.event_name }}" = "push" ] && [ -n "$VITE_API_BASE_URL" ] && [ -n "$VITE_SOCKET_URL" ] && [ -n "$VITE_GOOGLE_CLIENT_ID" ]; then
+            echo "push=true" >> "$GITHUB_OUTPUT"
+            echo "api_url=${VITE_API_BASE_URL}" >> "$GITHUB_OUTPUT"
+            echo "socket_url=${VITE_SOCKET_URL}" >> "$GITHUB_OUTPUT"
+            echo "google_id=${VITE_GOOGLE_CLIENT_ID}" >> "$GITHUB_OUTPUT"
+            echo "turn_url=${VITE_TURN_URL}" >> "$GITHUB_OUTPUT"
+            echo "turn_user=${VITE_TURN_USERNAME}" >> "$GITHUB_OUTPUT"
+            echo "turn_cred=${VITE_TURN_CREDENTIAL}" >> "$GITHUB_OUTPUT"
+          else
+            if [ "${{ github.event_name }}" = "push" ]; then
+              echo "Skipping GHCR push: set VITE_API_BASE_URL, VITE_SOCKET_URL, and VITE_GOOGLE_CLIENT_ID in GitHub Secrets to publish production images."
+            fi
+            echo "push=false" >> "$GITHUB_OUTPUT"
+            echo "api_url=https://api.example.com" >> "$GITHUB_OUTPUT"
+            echo "socket_url=https://api.example.com" >> "$GITHUB_OUTPUT"
+            echo "google_id=ci-placeholder-client-id" >> "$GITHUB_OUTPUT"
+            echo "turn_url=" >> "$GITHUB_OUTPUT"
+            echo "turn_user=" >> "$GITHUB_OUTPUT"
+            echo "turn_cred=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Log in to GitHub Container Registry
+        if: steps.config.outputs.push == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: Build backend Docker image
+      - name: Build and push backend image
         uses: docker/build-push-action@v6
         with:
           context: ./backend
           file: ./backend/Dockerfile
-          push: false
+          push: ${{ steps.config.outputs.push == 'true' }}
           load: false
+          tags: |
+            ghcr.io/${{ steps.config.outputs.repo_lower }}-backend:${{ github.sha }}
+            ghcr.io/${{ steps.config.outputs.repo_lower }}-backend:latest
           cache-from: type=gha,scope=backend
           cache-to: type=gha,mode=max,scope=backend
 
-      - name: Build frontend Docker image
+      - name: Build and push frontend image
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
           file: ./frontend/Dockerfile
-          push: false
+          push: ${{ steps.config.outputs.push == 'true' }}
           load: false
+          tags: |
+            ghcr.io/${{ steps.config.outputs.repo_lower }}-frontend:${{ github.sha }}
+            ghcr.io/${{ steps.config.outputs.repo_lower }}-frontend:latest
           build-args: |
-            VITE_API_BASE_URL=https://api.example.com
-            VITE_SOCKET_URL=https://api.example.com
-            VITE_GOOGLE_CLIENT_ID=ci-placeholder-client-id
+            VITE_API_BASE_URL=${{ steps.config.outputs.api_url }}
+            VITE_SOCKET_URL=${{ steps.config.outputs.socket_url }}
+            VITE_GOOGLE_CLIENT_ID=${{ steps.config.outputs.google_id }}
+            VITE_TURN_URL=${{ steps.config.outputs.turn_url }}
+            VITE_TURN_USERNAME=${{ steps.config.outputs.turn_user }}
+            VITE_TURN_CREDENTIAL=${{ steps.config.outputs.turn_cred }}
           cache-from: type=gha,scope=frontend
           cache-to: type=gha,mode=max,scope=frontend
+
+  deploy:
+    name: Deploy to EC2
+    runs-on: ubuntu-latest
+    needs: [build-and-push]
+    if: >-
+      github.event_name == 'push' &&
+      (github.ref == 'refs/heads/master' || github.ref == 'refs/heads/main') &&
+      needs.build-and-push.outputs.pushed == 'true'
+    permissions:
+      contents: read
+      packages: read
+
+    steps:
+      - name: Pull & restart containers on EC2
+        env:
+          EC2_HOST: ${{ secrets.EC2_HOST }}
+          EC2_USER: ${{ secrets.EC2_USER }}
+          EC2_SSH_KEY: ${{ secrets.EC2_SSH_KEY }}
+          EC2_DEPLOY_DIR: ${{ vars.EC2_DEPLOY_DIR }}
+          GHCR_ACTOR: ${{ github.actor }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO_LOWER: ${{ needs.build-and-push.outputs.repo_lower }}
+          IMAGE_TAG: ${{ needs.build-and-push.outputs.image_tag }}
+          BRANCH_NAME: ${{ github.ref_name }}
+        run: |
+          if [ -z "$EC2_HOST" ] || [ -z "$EC2_SSH_KEY" ]; then
+            echo "Skipping EC2 deployment: add EC2_HOST and EC2_SSH_KEY in GitHub Secrets to enable automated CD."
+            exit 0
+          fi
+
+          SSH_USER="${EC2_USER:-ubuntu}"
+          DEPLOY_DIR="${EC2_DEPLOY_DIR:-~/Kuday}"
+          KEY_PATH="$RUNNER_TEMP/ec2_deploy_key.pem"
+
+          trap 'rm -f "$KEY_PATH"' EXIT
+          printf '%s\n' "$EC2_SSH_KEY" | tr -d '\r' > "$KEY_PATH"
+          chmod 600 "$KEY_PATH"
+
+          printf '%s' "$GHCR_TOKEN" | ssh -i "$KEY_PATH" -o StrictHostKeyChecking=accept-new "${SSH_USER}@${EC2_HOST}" "
+            set -euo pipefail
+            docker login ghcr.io -u '${GHCR_ACTOR}' --password-stdin
+            trap 'docker logout ghcr.io >/dev/null 2>&1 || true' EXIT
+
+            cd ${DEPLOY_DIR}
+            git fetch origin '${BRANCH_NAME}'
+            git checkout '${BRANCH_NAME}'
+            git pull --ff-only origin '${BRANCH_NAME}'
+
+            export BACKEND_IMAGE='ghcr.io/${REPO_LOWER}-backend:${IMAGE_TAG}'
+            export FRONTEND_IMAGE='ghcr.io/${REPO_LOWER}-frontend:${IMAGE_TAG}'
+
+            docker compose -f docker-compose.prod.yml pull
+            docker compose -f docker-compose.prod.yml up -d --wait --remove-orphans
+            docker compose -f docker-compose.prod.yml ps
+            curl -fsS http://127.0.0.1:3000/health
+            docker image prune -f
+          "

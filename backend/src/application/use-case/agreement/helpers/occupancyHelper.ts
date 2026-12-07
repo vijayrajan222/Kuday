@@ -141,39 +141,49 @@ export async function activateAgreement(
     return { agreement: existing || current, alreadyActivated: true, slotReserved: true };
   }
 
-  // STEP 3: WON BOTH THE SLOT AND THE ATOMIC TRANSITION: Run side-effects
+  // STEP 3: WON BOTH THE SLOT AND THE ATOMIC TRANSITION: Run independent side-effects in parallel
+  const sideEffects: Promise<unknown>[] = [
+    // 1. Set seeker's role to "none" and deactivate seeker preferences until agreement ends
+    userRepository.updateProfile(current.seekerId, { role: "none" }),
+  ];
 
-  // 1. Set seeker's role to "none" and deactivate seeker preferences until agreement ends
-  await userRepository.updateProfile(current.seekerId, { role: "none" });
   if (seekerPreferenceRepository) {
-    await seekerPreferenceRepository.updateStatusByUserId(current.seekerId, false);
+    sideEffects.push(seekerPreferenceRepository.updateStatusByUserId(current.seekerId, false));
   }
 
-  // 2. Room vacancy and Host role management:
-  // - If availableSlots reached 0: disable room listing (isActive: false) and set host's role to "none"
-  // - If availableSlots > 0: keep room listing active (isActive: true) and ensure host keeps "host" role
+  // 2. Room vacancy and Host role management
   if (updatedRoom) {
     if ((updatedRoom.availableSlots ?? 0) <= 0) {
-      await roomRepository.update(updatedRoom.id, { isActive: false });
-      await userRepository.updateProfile(current.hostId, { role: "none" });
+      sideEffects.push(
+        roomRepository.update(updatedRoom.id, { isActive: false }),
+        userRepository.updateProfile(current.hostId, { role: "none" })
+      );
     } else {
-      await roomRepository.update(updatedRoom.id, { isActive: true });
-      const hostUser = await userRepository.findById(current.hostId);
-      if (hostUser && hostUser.role !== "host") {
-        await userRepository.updateProfile(current.hostId, { role: "host" });
-      }
+      sideEffects.push(
+        roomRepository.update(updatedRoom.id, { isActive: true }),
+        userRepository.findById(current.hostId).then((hostUser) => {
+          if (hostUser && hostUser.role !== "host") {
+            return userRepository.updateProfile(current.hostId, { role: "host" });
+          }
+          return undefined;
+        })
+      );
     }
   }
 
-  // 3. Close seeker's other pending interests and conversations/matches
+  // 3. Close seeker's other pending interests and (when full) mark remaining room interests as filled
   if (interestRepository) {
-    await interestRepository.closeOtherSeekerInterests(current.seekerId, current.hostId);
-
-    // 4. If room's availableSlots reached 0, mark remaining pending seekers' interests as "room filled"
-    if (updatedRoom && (updatedRoom.availableSlots ?? 0) <= 0) {
-      await interestRepository.markPendingRoomInterestsFilled(current.roomId);
-    }
+    sideEffects.push(
+      interestRepository.closeOtherSeekerInterests(current.seekerId, current.hostId).then(() => {
+        if (updatedRoom && (updatedRoom.availableSlots ?? 0) <= 0) {
+          return interestRepository.markPendingRoomInterestsFilled(current.roomId);
+        }
+        return undefined;
+      })
+    );
   }
+
+  await Promise.all(sideEffects);
 
   // 5. Notify host via socket
   if (socketService && updatedRoom && updatedRoom.hostId) {

@@ -94,17 +94,20 @@ export default function WalletPage() {
 
     const amountRupees = validation.data.amount;
 
+    if (isProcessingTopUp) return;
+
     try {
       setIsProcessingTopUp(true);
-      const isScriptLoaded = await loadRazorpayScript();
+      const amountPaise = amountRupees * 100;
+      const [isScriptLoaded, orderData] = await Promise.all([
+        loadRazorpayScript(),
+        paymentService.createTopUpOrder(amountPaise),
+      ]);
       if (!isScriptLoaded) {
         toast.error('Failed to load Razorpay SDK. Please check your connection.');
         setIsProcessingTopUp(false);
         return;
       }
-
-      const amountPaise = amountRupees * 100;
-      const orderData = await paymentService.createTopUpOrder(amountPaise);
 
       const options = {
         key: orderData.keyId,

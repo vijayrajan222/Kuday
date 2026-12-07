@@ -40,6 +40,7 @@ export function AgreementPaymentSection({
   } | null>(null);
 
   useEffect(() => {
+    void loadRazorpayScript();
     offerService
       .getActiveOffers()
       .then((res) => {
@@ -69,6 +70,7 @@ export function AgreementPaymentSection({
     : agreement.payment?.amount || baseFee;
 
   const handleStartPayment = async () => {
+    if (processing) return;
     if (hasBlockers) {
       toast.error(
         "Please resolve all pending terms and custom clauses before initiating payment."
@@ -76,9 +78,13 @@ export function AgreementPaymentSection({
       return;
     }
 
+    let modalOpened = false;
     try {
       setProcessing(true);
-      const orderData = await agreementService.createPaymentOrder(agreement.id);
+      const [orderData, isLoaded] = await Promise.all([
+        agreementService.createPaymentOrder(agreement.id),
+        loadRazorpayScript(),
+      ]);
 
       // If fee was waived (e.g. premium seeker) or already completed
       if (orderData.waived || orderData.agreement?.payment?.status === "completed" || orderData.agreement?.status === "completed") {
@@ -104,8 +110,7 @@ export function AgreementPaymentSection({
       }
 
       // Razorpay Provider
-      const isLoaded = await loadRazorpayScript();
-      if (!isLoaded) {
+      if (!isLoaded || !window.Razorpay) {
         toast.error("Razorpay SDK could not be loaded. Please check your internet connection.");
         return;
       }
@@ -133,6 +138,7 @@ export function AgreementPaymentSection({
           razorpay_signature: string;
         }) => {
           try {
+            setProcessing(true);
             toast.info("Verifying transaction with server...");
             const updated = await agreementService.verifyPayment(agreement.id, {
               orderId: response.razorpay_order_id,
@@ -143,6 +149,8 @@ export function AgreementPaymentSection({
             onPaymentSuccess(updated);
           } catch (verifyErr) {
             toast.error(`Verification failed: ${getErrorMessage(verifyErr)}`);
+          } finally {
+            setProcessing(false);
           }
         },
         modal: {
@@ -152,22 +160,19 @@ export function AgreementPaymentSection({
         },
       };
 
-      if (!window.Razorpay) {
-        toast.error("Razorpay SDK failed to load. Please try again.");
-        setProcessing(false);
-        return;
-      }
-
       const rzp = new window.Razorpay(options);
       rzp.on("payment.failed", (failedRes: { error?: { description?: string } }) => {
         toast.error(failedRes.error?.description || "Payment failed on Razorpay.");
         setProcessing(false);
       });
+      modalOpened = true;
       rzp.open();
     } catch (err) {
       toast.error(getErrorMessage(err));
     } finally {
-      setProcessing(false);
+      if (!modalOpened) {
+        setProcessing(false);
+      }
     }
   };
 

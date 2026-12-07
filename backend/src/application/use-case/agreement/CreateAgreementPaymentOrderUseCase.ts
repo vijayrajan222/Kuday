@@ -43,25 +43,23 @@ export class CreateAgreementPaymentOrderUseCase implements ICreateAgreementPayme
       throw new ValidationError("Cannot process payment for a cancelled agreement.");
     }
 
-    // Fetch parties for fee evaluation
-    const [host, seeker] = await Promise.all([
+    // Fetch parties, room, and active promotional offer in parallel
+    const [host, seeker, room, activeOffer] = await Promise.all([
       this.userRepository.findById(agreement.hostId),
       this.userRepository.findById(agreement.seekerId),
+      this.roomRepository.findById(agreement.roomId),
+      this.offerRepository
+        ? this.offerRepository.findActiveOfferFor("agreement")
+        : Promise.resolve(null),
     ]);
 
     if (!host || !seeker) {
       throw new NotFoundError("Host or Seeker profile could not be located.");
     }
 
-    const room = await this.roomRepository.findById(agreement.roomId);
     if (!room || (!agreement.slotReserved && (room.availableSlots ?? 0) <= 0)) {
       throw new ValidationError("No available slots remaining for this room.");
     }
-
-    // Fetch active agreement offer if any
-    const activeOffer = this.offerRepository
-      ? await this.offerRepository.findActiveOfferFor("agreement")
-      : null;
 
     // Calculate agreement fee (applying any active promotional offer)
     const fee = getAgreementFee(host, seeker, activeOffer);
@@ -92,7 +90,11 @@ export class CreateAgreementPaymentOrderUseCase implements ICreateAgreementPayme
         throw new ValidationError("No available slots remaining for this room.");
       }
 
-      const enriched = await enrichAgreement(updated || agreement, this.userRepository, this.roomRepository);
+      const enriched = await enrichAgreement(updated || agreement, this.userRepository, this.roomRepository, {
+        host,
+        seeker,
+        room,
+      });
 
       if (this.socketService) {
         this.socketService.emitToAgreement?.(agreement.id, "agreement_updated", enriched);
@@ -110,7 +112,11 @@ export class CreateAgreementPaymentOrderUseCase implements ICreateAgreementPayme
 
     // If already paid
     if (agreement.payment?.status === "completed") {
-      const enriched = await enrichAgreement(agreement, this.userRepository, this.roomRepository);
+      const enriched = await enrichAgreement(agreement, this.userRepository, this.roomRepository, {
+        host,
+        seeker,
+        room,
+      });
       return {
         waived: false,
         agreement: enriched,
@@ -119,7 +125,11 @@ export class CreateAgreementPaymentOrderUseCase implements ICreateAgreementPayme
 
     // Only seeker pays the agreement fee
     if (userId !== seeker.id) {
-      const enriched = await enrichAgreement(agreement, this.userRepository, this.roomRepository);
+      const enriched = await enrichAgreement(agreement, this.userRepository, this.roomRepository, {
+        host,
+        seeker,
+        room,
+      });
       return {
         waived: false,
         agreement: enriched,
@@ -171,7 +181,11 @@ export class CreateAgreementPaymentOrderUseCase implements ICreateAgreementPayme
             throw new ValidationError("No available slots remaining for this room.");
           }
 
-          const enriched = await enrichAgreement(activatedAg || agreement, this.userRepository, this.roomRepository);
+          const enriched = await enrichAgreement(activatedAg || agreement, this.userRepository, this.roomRepository, {
+            host,
+            seeker,
+            room,
+          });
 
           if (this.socketService) {
             this.socketService.emitToAgreement?.(agreement.id, "agreement_updated", enriched);
@@ -191,12 +205,18 @@ export class CreateAgreementPaymentOrderUseCase implements ICreateAgreementPayme
             appliedOffer: fee.appliedOffer,
           };
         }
+
+        // If an offer changed the payable fee since the previous unpaid order was created, mint a new order
+        if (orderInfo.amount !== fee.amountPaise) {
+          orderId = undefined;
+        }
       } catch (checkErr: any) {
         console.warn("[AgreementPayment] Existing order invalid or not found on Razorpay; creating fresh order:", checkErr?.message);
         orderId = undefined;
       }
     }
 
+    let latestAgreement = agreement;
     if (!orderId || agreement.payment?.provider !== this.paymentService.getProviderName()) {
       const receipt = `agr_${agreement.id.slice(-8)}_${Date.now().toString().slice(-4)}`;
       const order = await this.paymentService.createOrder(
@@ -214,7 +234,7 @@ export class CreateAgreementPaymentOrderUseCase implements ICreateAgreementPayme
       providerName = order.provider;
       keyId = order.keyId;
 
-      await this.agreementRepository.update(agreement.id, {
+      const updated = await this.agreementRepository.update(agreement.id, {
         status: "awaiting_payment",
         payment: {
           required: true,
@@ -225,10 +245,16 @@ export class CreateAgreementPaymentOrderUseCase implements ICreateAgreementPayme
           status: "pending",
         },
       });
+      if (updated) {
+        latestAgreement = updated;
+      }
     }
 
-    const updated = await this.agreementRepository.findById(agreement.id);
-    const enriched = await enrichAgreement(updated || agreement, this.userRepository, this.roomRepository);
+    const enriched = await enrichAgreement(latestAgreement, this.userRepository, this.roomRepository, {
+      host,
+      seeker,
+      room,
+    });
 
     keyId = keyId || this.paymentService.getKeyId?.();
 
