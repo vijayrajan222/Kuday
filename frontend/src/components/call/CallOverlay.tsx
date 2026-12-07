@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { Mic, MicOff, Phone, PhoneOff, Video, VideoOff } from 'lucide-react';
 import type { CallState, IncomingCallData } from '@/hooks/useCall';
 import type { CallType } from '@/types/chat.types';
@@ -43,15 +43,49 @@ export function CallOverlay({
   const hasRemoteAudio = Boolean(remoteStream && remoteStream.getAudioTracks().length > 0);
   const hasLocalVideo = Boolean(localStream && localStream.getVideoTracks().length > 0);
 
+  const attachLocalVideo = useCallback(
+    (node: HTMLVideoElement | null) => {
+      localVideoRef.current = node;
+      if (node && localStream) {
+        if (node.srcObject !== localStream) {
+          node.srcObject = localStream;
+        }
+        void node.play().catch(() => {});
+      }
+    },
+    [localStream]
+  );
+
+  const attachRemoteVideo = useCallback(
+    (node: HTMLVideoElement | null) => {
+      remoteVideoRef.current = node;
+      if (node && remoteStream) {
+        if (node.srcObject !== remoteStream) {
+          node.srcObject = remoteStream;
+        }
+        void node.play().catch(() => {});
+      }
+    },
+    [remoteStream]
+  );
+
   useEffect(() => {
-    if (localVideoRef.current && localStream) {
-      localVideoRef.current.srcObject = localStream;
+    const node = localVideoRef.current;
+    if (node && localStream) {
+      if (node.srcObject !== localStream) {
+        node.srcObject = localStream;
+      }
+      void node.play().catch(() => {});
     }
   }, [localStream, isVideoOff, callState, callType]);
 
   useEffect(() => {
-    if (remoteVideoRef.current && remoteStream) {
-      remoteVideoRef.current.srcObject = remoteStream;
+    const node = remoteVideoRef.current;
+    if (node && remoteStream) {
+      if (node.srcObject !== remoteStream) {
+        node.srcObject = remoteStream;
+      }
+      void node.play().catch(() => {});
     }
   }, [remoteStream, callState, callType]);
 
@@ -116,8 +150,8 @@ export function CallOverlay({
 
       {/* Active Call Screen (Caller & Receiver) */}
       {(callState === 'calling' || callState === 'connected') && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-black/85 backdrop-blur-md">
-          <div className="relative w-full max-w-4xl h-[85vh] max-h-[720px] bg-slate-950 rounded-3xl overflow-hidden shadow-2xl flex flex-col border border-slate-800">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-0 sm:p-6 bg-black/90 backdrop-blur-md">
+          <div className="relative w-full max-w-4xl h-[100dvh] sm:h-[85vh] sm:max-h-[720px] bg-slate-950 rounded-none sm:rounded-3xl overflow-hidden shadow-2xl flex flex-col border-0 sm:border sm:border-slate-800">
             {/* Top Bar with peer name & call duration */}
             <div className="absolute top-0 inset-x-0 z-20 p-4 bg-gradient-to-b from-black/80 via-black/40 to-transparent flex items-center justify-between text-white">
               <div className="flex items-center gap-2">
@@ -133,22 +167,21 @@ export function CallOverlay({
               </div>
             </div>
 
-            {/* Main Screen (Remote Video or Audio Avatar) */}
-            <div className="flex-1 relative flex items-center justify-center bg-slate-900">
+            {/* Main Screen (Remote Video uncropped with object-contain, or Avatar) */}
+            <div className="flex-1 min-h-0 relative flex items-center justify-center bg-black overflow-hidden">
               {callType === 'video' && hasRemoteVideo ? (
                 <video
-                  ref={remoteVideoRef}
+                  ref={attachRemoteVideo}
                   autoPlay
                   playsInline
-                  className="w-full h-full object-cover"
+                  className="w-full h-full object-contain bg-black"
                 />
               ) : (
                 <>
-                  {/* Keep hidden audio element mounted when remote sends audio without video */}
                   {hasRemoteAudio && (
-                    <video ref={remoteVideoRef} autoPlay playsInline className="hidden" />
+                    <video ref={attachRemoteVideo} autoPlay playsInline className="hidden" />
                   )}
-                  <div className="flex flex-col items-center justify-center space-y-4 text-center">
+                  <div className="flex flex-col items-center justify-center space-y-4 text-center px-4">
                     <div className="relative">
                       <div className="w-24 h-24 rounded-full bg-slate-800 border-4 border-slate-700 flex items-center justify-center text-white text-3xl font-bold shadow-xl">
                         {avatarInitial}
@@ -167,20 +200,26 @@ export function CallOverlay({
                 </>
               )}
 
-              {/* Local PIP Video */}
+              {/* WhatsApp-style Self-Preview PIP Box (adapts to mobile portrait or desktop landscape without cropping) */}
               {callType === 'video' && (
-                <div className="absolute bottom-20 right-4 w-32 sm:w-48 aspect-video bg-black rounded-2xl overflow-hidden border-2 border-white/20 shadow-2xl z-20">
+                <div className="absolute bottom-4 right-4 max-w-[132px] sm:max-w-[200px] min-w-[96px] min-h-[72px] bg-slate-900 rounded-2xl overflow-hidden border-2 border-white/25 shadow-2xl z-20 flex items-center justify-center">
                   {hasLocalVideo && !isVideoOff ? (
-                    <video
-                      ref={localVideoRef}
-                      autoPlay
-                      playsInline
-                      muted
-                      className="w-full h-full object-cover -scale-x-100"
-                    />
+                    <>
+                      <video
+                        ref={attachLocalVideo}
+                        autoPlay
+                        playsInline
+                        muted
+                        className="block max-h-[175px] sm:max-h-[150px] w-auto h-auto max-w-full object-contain -scale-x-100"
+                      />
+                      <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded-md bg-black/60 text-[10px] font-medium text-white">
+                        You
+                      </span>
+                    </>
                   ) : (
-                    <div className="w-full h-full flex items-center justify-center bg-slate-800 text-slate-400 text-xs">
-                      <VideoOff className="h-6 w-6" />
+                    <div className="w-28 h-20 sm:w-40 sm:h-28 flex flex-col items-center justify-center gap-1 bg-slate-800 text-slate-400 text-[10px]">
+                      <VideoOff className="h-5 w-5" />
+                      <span>Camera Off</span>
                     </div>
                   )}
                 </div>
@@ -188,7 +227,7 @@ export function CallOverlay({
             </div>
 
             {/* Bottom Controls Bar: Mute, Video Off, Hangup on both caller & receiver screens */}
-            <div className="relative z-20 p-4 bg-gradient-to-t from-black/90 to-transparent flex items-center justify-center gap-4">
+            <div className="relative z-20 px-4 py-4 pb-6 sm:pb-4 bg-slate-950/95 border-t border-slate-800/80 flex items-center justify-center gap-4 shrink-0">
               <button
                 type="button"
                 onClick={toggleMute}

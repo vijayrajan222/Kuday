@@ -325,7 +325,11 @@ export function useCall(socket: Socket | null, currentUserId?: string) {
       try {
         const stream = await navigator.mediaDevices.getUserMedia({
           audio: true,
-          video: { width: { ideal: 1280 }, height: { ideal: 720 } },
+          video: {
+            facingMode: 'user',
+            width: { max: 1280 },
+            height: { max: 1280 },
+          },
         });
         localStreamRef.current = stream;
         setLocalStream(stream);
